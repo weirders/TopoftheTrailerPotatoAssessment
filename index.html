@@ -51,32 +51,72 @@
   .err{color:var(--warn)}
   .busy{display:none;font-size:13px;color:var(--muted)}
   .busy.on{display:inline}
+  dialog{max-height:85vh;overflow:auto;max-width:min(560px,92vw);border:0;border-radius:14px;padding:18px;color:var(--ink);font-size:14px}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog ul{padding-left:18px}
+  dialog a{color:var(--accent)}
   pre{white-space:pre-wrap;font-size:12px;background:#f3efe6;padding:8px;border-radius:6px}
 </style>
 </head>
 <body>
-<header>
+<header style="position:relative">
+  <button id="helpBtn" aria-label="Uitleg en bronnen" style="position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));width:34px;height:34px;padding:0;border-radius:50%;background:rgba(255,255,255,.15);font-size:17px">?</button>
   <h1>Aardappeltrailer scanner</h1>
   <p>Foto van een open kipper → aantal knollen, maatverdeling en gewicht (schatting)</p>
 </header>
+<dialog id="help">
+  <h3 style="margin-top:0">Waar is dit op gebaseerd?</h3>
+  <p><b>Maten van de bak.</b> Uit de vorm van de vier hoeken haalt de app de echte lengte/breedte-verhouding en de camerahoogte. Dat is een standaardmethode voor rechthoeken in perspectief (Zhang &amp; He, <i>Whiteboard scanning and image enhancement</i>, 2007). Daarvoor is de brandpuntsafstand nodig. Die komt uit de foto, en anders wordt 26 mm aangenomen. De absolute maat komt uit een aangenomen binnenbreedte van 2,26 m.</p>
+  <p><b>Standaardmaten kippers</b> (binnenmaten, fabrieksopgave):</p>
+  <ul>
+    <li><a href="https://quote.joskin.com/system/attachments/files/000/000/053/original/Brochure_Transport_-_EN_-_low.pdf" target="_blank" rel="noopener">Joskin Transport-brochure</a>: breedte 2,18–2,26 m, zijhoogte 0,65–1,50 m, lengte 4,5–9,4 m</li>
+    <li><a href="https://www.krampe.de/fileadmin/content/Prospekte/bigbody_probody/20251027_BigBody_EN.pdf" target="_blank" rel="noopener">Krampe BigBody-brochure</a>: breedte 2,22–2,32 m, zijhoogte 1,52 m, lengte 4,65–9,8 m</li>
+    <li><a href="https://pronar.pl/en/produkt/pronar-t5514-heavy-duty-agricultural-box-trailer-for-professional-transport/" target="_blank" rel="noopener">Pronar T5514</a>: 5,50 × 2,24–2,30 × 1,50 m, 19 m³</li>
+  </ul>
+  <p><b>Knollen herkennen.</b> Dit gebeurt met klassieke beeldbewerking op je toestel, zonder AI-model of internet. De lichte knoltoppen worden gescheiden van de donkere schaduwen ertussen, en elke knol krijgt een ellips. Alleen de bovenlaag is zichtbaar.</p>
+  <p><b>Gewicht en aantal.</b></p>
+  <ul>
+    <li>Het knolgewicht is berekend als ellipsoïde: π/6 × lengte × breedte × dikte × 1,08 g/cm³. Aardappelen wegen meestal 1,06–1,10 g/cm³.</li>
+    <li>De vracht is het volume × het stortgewicht. De standaardwaarde is 650 kg/m³, een gangbare praktijkwaarde van 600–700 die je zelf kunt instellen.</li>
+    <li>Het aantal knollen is de vracht gedeeld door het gemiddelde knolgewicht.</li>
+  </ul>
+  <p><b>Sorteermaat.</b> Dit is de benadering van de vierkante maas, √((breedte² + dikte²)/2), met dikte = 0,8 × breedte.</p>
+  <p class="hint">Alle uitkomsten zijn schattingen. Controleer ze af en toe met een weegbon en een handvol nagemeten knollen.</p>
+  <div class="row"><button id="helpClose">Sluiten</button></div>
+</dialog>
 <main>
 
-<!-- STAP 1: TRAILER -->
+<!-- STAP 1: FOTO -->
 <section class="card">
-  <h2><span class="step">1</span> Trailer</h2>
-  <label for="preset">Type kipper (binnenmaten bak)</label>
+  <h2><span class="step">1</span> Foto en hoekpunten</h2>
+  <div class="row">
+    <label class="file">📷 Foto maken / kiezen<input id="photo" type="file" accept="image/*" capture="environment"></label>
+    <span id="photoInfo" class="hint"></span>
+  </div>
+  <p class="hint">Fotografeer zo recht mogelijk van boven (vanaf de rooier, laadbrug of een trap), met de hele bak in beeld. Sleep daarna de vier bolletjes naar de <b>binnenhoeken van de bovenrand</b> van de bak. Volgorde maakt niet uit. Uit de vorm van de vier hoeken berekent de app de lengte/breedte-verhouding van de bak en daarmee de maten; die kun je in stap 2 corrigeren.</p>
+  <div id="cornerWrap" hidden>
+    <canvas id="cornerCanvas"></canvas>
+  </div>
+  <div id="derived" class="note" hidden></div>
+</section>
+
+<!-- STAP 2: TRAILER -->
+<section class="card" id="sizeCard" hidden>
+  <h2><span class="step">2</span> Maten bak (controleren / corrigeren)</h2>
+  <label for="preset">Bron van de maten</label>
   <select id="preset"></select>
   <div class="grid">
-    <div><label for="L">Lengte bovenrand (m)</label><input id="L" type="number" step="0.01" min="1"></div>
-    <div><label for="W">Breedte bovenrand (m)</label><input id="W" type="number" step="0.01" min="1"></div>
+    <div><label for="L">Lengte bovenrand (m) <a href="#" id="reDerive" hidden>↺ uit foto</a></label><input id="L" type="number" step="0.01" min="1"></div>
+    <div><label for="W" id="Wlab">Breedte bovenrand (m)</label><input id="W" type="number" step="0.01" min="1"></div>
     <div><label for="H">Zijhoogte (m)</label><input id="H" type="number" step="0.01" min="0.2"></div>
     <div><label for="V">Inhoud vlak gevuld (m³)</label><input id="V" type="number" step="0.1" min="0.5"></div>
   </div>
   <div class="grid">
     <div><label for="fill">Vulgraad t.o.v. rand (%)</label><input id="fill" type="number" step="5" min="0" max="100" value="100"></div>
     <div><label for="kop">Kop boven de rand (cm)</label><input id="kop" type="number" step="5" min="0" value="0"></div>
-    <div><label for="camH">Camera boven de rand (m)</label><input id="camH" type="number" step="0.1" min="0.5" value="2.5"></div>
+    <div><label for="camH">Camera boven de rand (m, uit foto)</label><input id="camH" type="number" step="0.1" min="0.5" value="2.5"></div>
   </div>
+  <p class="hint" id="sizeHint"></p>
   <details>
     <summary>Rekenparameters</summary>
     <div class="grid">
@@ -90,19 +130,6 @@
     <label><input type="checkbox" id="autoSize" checked style="width:auto"> Knolgrootte automatisch bijstellen na eerste detectie</label>
     <p class="hint">Meet je een paar knollen na en wijkt de app structureel af, zet dan de correctie (bijv. +5%). Heb je een weegbon, vul dan het gewicht in: dat vervangt de schatting uit volume × stortgewicht. Stortgewicht consumptieaardappelen ligt meestal tussen 600 en 700 kg/m³. Losse knollen vullen ongeveer 60% van de ruimte (650 / 1080).</p>
   </details>
-</section>
-
-<!-- STAP 2: FOTO -->
-<section class="card">
-  <h2><span class="step">2</span> Foto en hoekpunten</h2>
-  <div class="row">
-    <label class="file">📷 Foto maken / kiezen<input id="photo" type="file" accept="image/*" capture="environment"></label>
-    <span id="photoInfo" class="hint"></span>
-  </div>
-  <p class="hint">Fotografeer zo recht mogelijk van boven (vanaf de rooier, laadbrug of een trap), met de hele bak in beeld. Sleep daarna de vier bolletjes naar de <b>binnenhoeken van de bovenrand</b> van de bak. Volgorde maakt niet uit; de app herkent zelf welke kant de lengte is.</p>
-  <div id="cornerWrap" hidden>
-    <canvas id="cornerCanvas"></canvas>
-  </div>
   <div class="row">
     <button id="analyse" disabled>Analyseer</button>
     <span id="busy" class="busy">Bezig met rekenen…</span>
@@ -137,7 +164,8 @@
   </div>
 </section>
 
-<!-- STAP 4: AI -->
+<!-- STAP 4: AI (uitgeschakeld, zie ENABLE_AI in het script) -->
+<template id="aiTpl">
 <section class="card" id="aiCard" hidden>
   <h2><span class="step">4</span> Tweede mening van Claude Haiku (optioneel)</h2>
   <p class="hint">Stuurt het rechtgetrokken beeld naar het kleine model Claude Haiku 5.5 voor een eigen telling, maatschatting en opmerkingen over kwaliteit en tarra. Hiervoor is een eigen Anthropic API-sleutel nodig (kosten per foto: een fractie van een cent). Zonder sleutel werkt de rest van de app volledig offline.</p>
@@ -147,6 +175,7 @@
   <div class="row"><button id="aiBtn">Vraag Claude Haiku</button><span id="aiBusy" class="busy">Wachten op antwoord…</span></div>
   <div id="aiOut"></div>
 </section>
+</template>
 
 <p class="hint" style="text-align:center;margin:18px 0 30px">Alle beeldverwerking gebeurt op dit toestel. Resultaten zijn schattingen; weeg ter controle af en toe een vracht.</p>
 </main>
@@ -159,6 +188,7 @@
    Bronnen: Joskin Transport-brochure, Krampe BigBody-brochure, Pronar T5514.
 ------------------------------------------------------------------- */
 const PRESETS = [
+  {n:"Afgeleid uit foto (aanbevolen)", auto:true, L:6.00, W:2.26, H:1.50, V:null},
   {n:"Joskin Trans-EX 9T (9 t)",            L:4.50, W:1.99, H:0.50, V:4.5},
   {n:"Joskin Trans-CAP 4500/10C100 (10 t)", L:4.72, W:2.26, H:1.00, V:10.2},
   {n:"Joskin Trans-CAP 5000/14C125 (12 t)", L:5.25, W:2.26, H:1.25, V:14.1},
@@ -191,23 +221,26 @@ const fmt = (x, d=0) => Number.isFinite(x) ? x.toLocaleString("nl-NL",{minimumFr
 /* ------------------------------ settings ------------------------------ */
 function initPresets(){
   const sel = $("preset");
-  PRESETS.forEach((p,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=p.n + (p.V?` – ${p.L.toFixed(2)}×${p.W.toFixed(2)}×${p.H.toFixed(2)} m, ${p.V} m³`:""); sel.appendChild(o); });
-  const saved = JSON.parse(localStorage.getItem("apt_settings")||"null");
-  sel.value = saved?.preset ?? 4;
+  PRESETS.forEach((p,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=p.n + (p.V&&!p.auto?` – ${p.L.toFixed(2)}×${p.W.toFixed(2)}×${p.H.toFixed(2)} m, ${p.V} m³`:""); sel.appendChild(o); });
+  const saved = JSON.parse(localStorage.getItem("apt_settings2")||"null");
+  sel.value = saved?.preset ?? 0;
   applyPreset(false);
   if (saved) for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) if (saved[k]!=null && saved[k]!=="") $(k).value = saved[k];
-  sel.addEventListener("change", ()=>{ applyPreset(true); saveSettings(); });
-  for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) $(k).addEventListener("change", ()=>{ if(["L","W","H"].includes(k) && PRESETS[$("preset").value].V==null) $("V").value=(+$("L").value*+$("W").value*+$("H").value).toFixed(1); saveSettings(); if(state.result) recompute(); });
-  const key = localStorage.getItem("apt_key"); if (key){ $("apiKey").value=key; $("rememberKey").checked=true; }
+  sel.addEventListener("change", ()=>{ applyPreset(true); state.manualL=false; updateDerived(); saveSettings(); if(state.result) recompute(); });
+  for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) $(k).addEventListener("change", ()=>{ if(k==="L" && isAuto()){ state.manualL=true; $("reDerive").hidden=false; } if(k==="camH") state.manualCam=true; if(["L","W"].includes(k)) updateDerived(); if(k==="W" && isAuto()) updateDerived(); if(["L","W","H"].includes(k) && PRESETS[$("preset").value].V==null) $("V").value=(+$("L").value*+$("W").value*+$("H").value).toFixed(1); saveSettings(); if(state.result) recompute(); });
+
 }
+const isAuto = ()=> !!PRESETS[$("preset").value].auto;
 function applyPreset(){
   const p = PRESETS[$("preset").value];
-  $("L").value=p.L; $("W").value=p.W; $("H").value=p.H;
+  if(!p.auto) $("L").value=p.L;
+  $("W").value=p.W; $("H").value=p.H;
+  $("Wlab").textContent = p.auto ? "Breedte bovenrand (m), aanname" : "Breedte bovenrand (m)";
   $("V").value = p.V ?? (p.L*p.W*p.H).toFixed(1);
 }
 function saveSettings(){
   const s={preset:$("preset").value}; for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) s[k]=$(k).value;
-  localStorage.setItem("apt_settings", JSON.stringify(s));
+  localStorage.setItem("apt_settings2", JSON.stringify(s));
 }
 function settings(){
   const g = k => parseFloat($(k).value);
@@ -215,10 +248,12 @@ function settings(){
 }
 
 /* ------------------------------ photo + corners ------------------------------ */
-const state = { img:null, srcCanvas:null, corners:null, drag:-1, scale:1, rect:null, result:null };
+const state = { focal35:null, manualL:false, derived:null, img:null, srcCanvas:null, corners:null, drag:-1, scale:1, rect:null, result:null };
 
 $("photo").addEventListener("change", async e=>{
   const f = e.target.files[0]; if(!f) return;
+  try { state.focal35 = readFocal35(new DataView(await f.slice(0,256*1024).arrayBuffer())); } catch(_){ state.focal35=null; }
+  state.manualL=false; $("reDerive").hidden=true;
   const bmp = await loadImage(f);
   // cap the working resolution at 4000 px on the long side
   const s = Math.min(1, 4000/Math.max(bmp.width,bmp.height));
@@ -228,8 +263,8 @@ $("photo").addEventListener("change", async e=>{
   const w=c.width,h=c.height;
   state.corners = [[w*.15,h*.15],[w*.85,h*.15],[w*.85,h*.85],[w*.15,h*.85]];
   $("photoInfo").textContent = `${c.width} × ${c.height} px`;
-  $("cornerWrap").hidden=false; $("analyse").disabled=false;
-  drawCorners();
+  $("cornerWrap").hidden=false; $("analyse").disabled=false; $("sizeCard").hidden=false;
+  drawCorners(); updateDerived();
 });
 async function loadImage(file){
   if (window.createImageBitmap){ try { return await createImageBitmap(file,{imageOrientation:"from-image"}); } catch(_){} }
@@ -267,11 +302,90 @@ function drawCorners(loupeAt){
   });
   cv.addEventListener("pointermove", e=>{ if(state.drag<0) return; const p=pos(e); const s=state.srcCanvas;
     state.corners[state.drag]=[Math.max(0,Math.min(s.width,p[0])),Math.max(0,Math.min(s.height,p[1]))]; drawCorners(state.corners[state.drag]); });
-  const up=()=>{ if(state.drag>=0){ state.drag=-1; drawCorners(); } };
+  const up=()=>{ if(state.drag>=0){ state.drag=-1; state.manualL=false; $("reDerive").hidden=true; drawCorners(); updateDerived(); } };
   cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
   window.addEventListener("resize", ()=>{ drawCorners(); if(state.result) drawResult(); });
 })();
 
+
+/* ------------------------------ size from the photo ------------------------------ */
+// Read FocalLengthIn35mmFilm (EXIF 0xA405) from a JPEG. Returns mm or null.
+function readFocal35(dv){
+  if (dv.getUint16(0)!==0xFFD8) return null;
+  let o=2;
+  while (o+4<dv.byteLength){
+    const marker=dv.getUint16(o), len=dv.getUint16(o+2);
+    if (marker===0xFFE1 && dv.getUint32(o+4)===0x45786966){ // "Exif"
+      const t=o+10, le=dv.getUint16(t)===0x4949;
+      const u16=p=>dv.getUint16(p,le), u32=p=>dv.getUint32(p,le);
+      const findTag=(ifd,tag)=>{ const n=u16(ifd); for(let i=0;i<n;i++){ const e=ifd+2+i*12; if(u16(e)===tag) return e; } return -1; };
+      const ifd0=t+u32(t+4), ep=findTag(ifd0,0x8769); if(ep<0) return null;
+      const exif=t+u32(ep+8), fe=findTag(exif,0xA405);
+      if (fe>=0){ const v=u16(fe+8); return v>0?v:null; }
+      return null;
+    }
+    if ((marker&0xFF00)!==0xFF00) break;
+    o+=2+len;
+  }
+  return null;
+}
+// Real width/height ratio of a rectangle seen in perspective (Zhang & He, 2007).
+// Q: 4 corners in order around the quad, (cx,cy) principal point, f focal length in px.
+// Returns |Q0Q1| / |Q0Q3| of the real rectangle.
+function quadAspect(Q, cx, cy, f){
+  const m=[Q[0],Q[1],Q[3],Q[2]].map(([x,y])=>[x-cx,y-cy,1]);
+  const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const [m1,m2,m3,m4]=m;
+  const k2=dt(cr(m1,m4),m3)/dt(cr(m2,m4),m3), k3=dt(cr(m1,m4),m2)/dt(cr(m3,m4),m2);
+  const n2=m2.map((v,i)=>k2*v-m1[i]), n3=m3.map((v,i)=>k3*v-m1[i]), f2=f*f;
+  return Math.sqrt((n2[0]**2+n2[1]**2)/f2+n2[2]**2)/Math.sqrt((n3[0]**2+n3[1]**2)/f2+n3[2]**2);
+}
+
+// Camera height above the rim plane from the homography (known rectangle L x W in m).
+function cameraHeight(Q, cx, cy, f, Lx, Ly){
+  const H=homography([[0,0],[Lx,0],[Lx,Ly],[0,Ly]], Q.map(([x,y])=>[x-cx,y-cy]));
+  const col=j=>[H[j]/f, H[3+j]/f, H[6+j]];
+  const h1=col(0), h2=col(1), h3=col(2), n=v=>Math.hypot(...v);
+  const lam=2/(n(h1)+n(h2));
+  const r1=h1.map(v=>v*lam), r2=h2.map(v=>v*lam), t=h3.map(v=>v*lam);
+  const r3=[r1[1]*r2[2]-r1[2]*r2[1], r1[2]*r2[0]-r1[0]*r2[2], r1[0]*r2[1]-r1[1]*r2[0]];
+  const nr=n(r3);
+  return Math.abs((r3[0]*t[0]+r3[1]*t[1]+r3[2]*t[2])/nr);
+}
+function focalPx(){
+  const c=state.srcCanvas, f35=state.focal35||26; // 26 mm = typical phone main camera
+  return f35*Math.hypot(c.width,c.height)/43.27;
+}
+function photoAspect(){
+  if(!state.srcCanvas||!state.corners) return NaN;
+  const Q=orderCorners(state.corners), c=state.srcCanvas;
+  return quadAspect(Q, c.width/2, c.height/2, focalPx());
+}
+function updateDerived(){
+  const box=$("derived"); if(!state.srcCanvas){ box.hidden=true; return; }
+  const a=photoAspect(); if(!Number.isFinite(a)||a<=0){ box.hidden=true; return; }
+  const ratio=Math.max(a,1/a), W=parseFloat($("W").value)||2.26, L=ratio*W;
+  // sensitivity: what if the focal length is 20% off?
+  const c=state.srcCanvas, Q=orderCorners(state.corners), f=focalPx();
+  const rs=[0.8,1.25].map(k=>{ const x=quadAspect(Q,c.width/2,c.height/2,f*k); return Math.max(x,1/x)*W; });
+  const lo=Math.min(...rs,L), hi=Math.max(...rs,L);
+  const near=PRESETS.filter(p=>!p.auto&&p.V).map(p=>({p,d:Math.abs(p.L-L)})).sort((x,y)=>x.d-y.d)[0];
+  state.derived={ratio,L,W};
+  box.hidden=false;
+  box.innerHTML=`<b>Afgeleid uit foto:</b> lengte/breedte = ${fmt(ratio,2)} → <b>${fmt(L,2)} × ${fmt(W,2)} m</b> `+
+    `(met aangenomen binnenbreedte ${fmt(W,2)} m; marge ${fmt(lo,1)}–${fmt(hi,1)} m).<br>`+
+    `Brandpunt: ${state.focal35?state.focal35+" mm (uit de foto)":"26 mm (standaard telefoon, niet in foto gevonden)"}.`+
+    (near&&near.d<0.35?`<br>Lijkt op: ${esc(near.p.n)} (${fmt(near.p.L,2)} m).`:"");
+  if (isAuto() && !state.manualL){ $("L").value=L.toFixed(2); $("V").value=(L*W*(parseFloat($("H").value)||1.5)).toFixed(1); saveSettings(); }
+  // camera height above the rim, from the same geometry (uses the current, possibly corrected, L and W)
+  const Lc=parseFloat($("L").value), Wc=parseFloat($("W").value);
+  if (Lc>0 && Wc>0 && !state.manualCam){
+    const hc=cameraHeight(Q, c.width/2, c.height/2, f, a>=1?Lc:Wc, a>=1?Wc:Lc);
+    if (Number.isFinite(hc) && hc>0.3 && hc<30){ $("camH").value=hc.toFixed(1); box.innerHTML+=`<br>Camera stond ca. <b>${fmt(hc,1)} m</b> boven de rand.`; }
+  }
+  box.innerHTML+=`<br><span class="hint">Klopt het niet? Pas in stap 2 lengte of breedte aan, of kies een type.</span>`;
+  $("sizeHint").innerHTML = isAuto() ? (state.manualL?"Lengte handmatig gecorrigeerd.":"Lengte is afgeleid uit de foto; breedte is een aanname (bijna alle kippers zijn van binnen 2,2–2,3 m breed). Pas aan als je de echte maten weet.") : "";
+}
 /* ------------------------------ geometry ------------------------------ */
 // Homography H mapping pts a[i] -> b[i] (4 pairs). Returns 9-array, h8 = 1.
 function homography(a,b){
@@ -442,7 +556,8 @@ function runAnalysis(){
   const Q=orderCorners(state.corners);
   // which pair of opposite edges is the long side of the box?
   const e01=(dist(Q[0],Q[1])+dist(Q[2],Q[3]))/2, e12=(dist(Q[1],Q[2])+dist(Q[3],Q[0]))/2;
-  const longIsX = e01>=e12;
+  const asp = photoAspect();
+  const longIsX = Number.isFinite(asp) ? asp>=1 : e01>=e12;
   const pxPerCmSrc = Math.max(e01,e12)/(s.L*100);
   const expRadiusCm = s.expMm/20;
   // aim for ~13 px radius per tuber, but never upsample more than 1.3x the source
@@ -455,7 +570,7 @@ function runAnalysis(){
   state.ppc = ppc; state.pxPerCmSrc=pxPerCmSrc; state.areaM2=s.L*s.W; state.rExpPx = expRadiusCm*ppc;
   detect($("autoSize").checked);
   recompute();
-  $("resultCard").hidden=false; $("aiCard").hidden=false;
+  $("resultCard").hidden=false; if($("aiCard")) $("aiCard").hidden=false;
   $("resultCard").scrollIntoView({behavior:"smooth"});
 }
 function detect(autoTune){
@@ -521,11 +636,24 @@ $("dlCsv").addEventListener("click", ()=>{
   r.tubers.forEach((t,i)=>rows.push([i+1,(t.x/state.ppc).toFixed(1),(t.y/state.ppc).toFixed(1),t.Lmm.toFixed(1),t.Wmm.toFixed(1),t.Tmm.toFixed(1),t.maat.toFixed(1),t.g.toFixed(0),t.edge?1:0,t.fill.toFixed(2)]));
   download("knollen.csv", new Blob([rows.map(r=>r.join(";")).join("\n")],{type:"text/csv"}));
 });
+$("reDerive").addEventListener("click", e=>{ e.preventDefault(); state.manualL=false; $("reDerive").hidden=true; updateDerived(); if(state.result) recompute(); });
+$("helpBtn").addEventListener("click", ()=>$("help").showModal());
+$("helpClose").addEventListener("click", ()=>$("help").close());
+$("help").addEventListener("click", e=>{ if(e.target===$("help")) $("help").close(); });
 $("rectCanvas").addEventListener("click", ()=>{ state.zoom=!state.zoom; drawResult(); });
 $("dlPng").addEventListener("click", ()=> $("rectCanvas").toBlob(b=>download("trailer-analyse.png",b),"image/png"));
 
 /* ------------------------------ Claude Haiku (optional) ------------------------------ */
-$("aiBtn").addEventListener("click", async ()=>{
+/* Second opinion from Claude Haiku 5.5. Switched off for now: set ENABLE_AI = true
+   to put the card back (it is kept in <template id="aiTpl">). */
+const ENABLE_AI = false;
+function setupAI(){
+  if(!ENABLE_AI) return;
+  const tpl=$("aiTpl"); $("resultCard").after(tpl.content.cloneNode(true));
+  const key = localStorage.getItem("apt_key"); if (key){ $("apiKey").value=key; $("rememberKey").checked=true; }
+  $("aiBtn").addEventListener("click", askHaiku);
+}
+async function askHaiku(){
   const key=$("apiKey").value.trim(), out=$("aiOut");
   if(!key){ out.innerHTML='<p class="err">Vul eerst een API-sleutel in.</p>'; return; }
   if($("rememberKey").checked) localStorage.setItem("apt_key",key); else localStorage.removeItem("apt_key");
@@ -578,10 +706,10 @@ $("aiBtn").addEventListener("click", async ()=>{
     <p><b>Kwaliteit:</b> ${esc(a.kwaliteit)}<br><b>Tarra:</b> ${esc(a.tarra)}<br><b>Betrouwbaarheid volgens model:</b> ${esc(a.betrouwbaarheid)}</p>`;
   }catch(e){ out.innerHTML=`<p class="err">Mislukt: ${esc(e.message)}</p>`; }
   finally{ $("aiBusy").classList.remove("on"); $("aiBtn").disabled=false; }
-});
+}
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
-initPresets(); updateSliderLabels();
+setupAI(); initPresets(); updateSliderLabels(); updateDerived();
 </script>
 </body>
 </html>
