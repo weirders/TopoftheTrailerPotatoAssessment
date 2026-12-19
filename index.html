@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b2f1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Aardappeltrailer scanner</title>
+<style>
+  :root{
+    --bg:#f6f2ea; --card:#fff; --ink:#2a2418; --muted:#6d6453; --line:#e3dccd;
+    --accent:#a8641c; --accent2:#3e6b35; --warn:#b3261e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{background:#3b2f1e;color:#fff;padding:14px 16px calc(14px) 16px;padding-top:max(14px,env(safe-area-inset-top))}
+  header h1{margin:0;font-size:18px;font-weight:650}
+  header p{margin:2px 0 0;font-size:13px;opacity:.8}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:16px;display:flex;gap:8px;align-items:center}
+  .step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px}
+  label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+  input,select,button{font:inherit}
+  input[type=number],input[type=password],input[type=text],select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 12px}
+  button{padding:11px 16px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+  button.secondary{background:#efe7d8;color:var(--ink)}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+  .note{font-size:13px;background:#fbf6ec;border-left:3px solid var(--accent);padding:8px 10px;border-radius:6px;margin-top:10px}
+  canvas{display:block;max-width:100%;touch-action:none;border-radius:8px;background:#222}
+  #cornerWrap{position:relative;margin-top:10px}
+  .file{display:inline-block;padding:11px 16px;border-radius:10px;background:var(--accent2);color:#fff;font-weight:600;cursor:pointer}
+  .file input{display:none}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:6px 0 4px}
+  .kpi{background:#fbf8f2;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left;white-space:nowrap}
+  .bar{height:10px;background:var(--accent);border-radius:3px}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  input[type=range]{width:100%}
+  .slider{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+  .slider output{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+  details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-top:6px}
+  .err{color:var(--warn)}
+  .busy{display:none;font-size:13px;color:var(--muted)}
+  .busy.on{display:inline}
+  pre{white-space:pre-wrap;font-size:12px;background:#f3efe6;padding:8px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Aardappeltrailer scanner</h1>
+  <p>Foto van een open kipper → aantal knollen, maatverdeling en gewicht (schatting)</p>
+</header>
+<main>
+
+<!-- STAP 1: TRAILER -->
+<section class="card">
+  <h2><span class="step">1</span> Trailer</h2>
+  <label for="preset">Type kipper (binnenmaten bak)</label>
+  <select id="preset"></select>
+  <div class="grid">
+    <div><label for="L">Lengte bovenrand (m)</label><input id="L" type="number" step="0.01" min="1"></div>
+    <div><label for="W">Breedte bovenrand (m)</label><input id="W" type="number" step="0.01" min="1"></div>
+    <div><label for="H">Zijhoogte (m)</label><input id="H" type="number" step="0.01" min="0.2"></div>
+    <div><label for="V">Inhoud vlak gevuld (m³)</label><input id="V" type="number" step="0.1" min="0.5"></div>
+  </div>
+  <div class="grid">
+    <div><label for="fill">Vulgraad t.o.v. rand (%)</label><input id="fill" type="number" step="5" min="0" max="100" value="100"></div>
+    <div><label for="kop">Kop boven de rand (cm)</label><input id="kop" type="number" step="5" min="0" value="0"></div>
+    <div><label for="camH">Camera boven de rand (m)</label><input id="camH" type="number" step="0.1" min="0.5" value="2.5"></div>
+  </div>
+  <details>
+    <summary>Rekenparameters</summary>
+    <div class="grid">
+      <div><label for="bulk">Stortgewicht (kg/m³)</label><input id="bulk" type="number" step="10" value="650"></div>
+      <div><label for="rho">Soortelijk gewicht knol (g/cm³)</label><input id="rho" type="number" step="0.01" value="1.08"></div>
+      <div><label for="tw">Dikte / breedte knol</label><input id="tw" type="number" step="0.05" value="0.80"></div>
+      <div><label for="expMm">Verwachte knolbreedte (mm)</label><input id="expMm" type="number" step="5" value="55"></div>
+      <div><label for="corr">Correctie knolmaat (%)</label><input id="corr" type="number" step="1" value="0"></div>
+      <div><label for="weighed">Gewogen netto (kg, optioneel)</label><input id="weighed" type="number" step="10" placeholder="weegbrug"></div>
+    </div>
+    <label><input type="checkbox" id="autoSize" checked style="width:auto"> Knolgrootte automatisch bijstellen na eerste detectie</label>
+    <p class="hint">Meet je een paar knollen na en wijkt de app structureel af, zet dan de correctie (bijv. +5%). Heb je een weegbon, vul dan het gewicht in: dat vervangt de schatting uit volume × stortgewicht. Stortgewicht consumptieaardappelen ligt meestal tussen 600 en 700 kg/m³. Losse knollen vullen ongeveer 60% van de ruimte (650 / 1080).</p>
+  </details>
+</section>
+
+<!-- STAP 2: FOTO -->
+<section class="card">
+  <h2><span class="step">2</span> Foto en hoekpunten</h2>
+  <div class="row">
+    <label class="file">📷 Foto maken / kiezen<input id="photo" type="file" accept="image/*" capture="environment"></label>
+    <span id="photoInfo" class="hint"></span>
+  </div>
+  <p class="hint">Fotografeer zo recht mogelijk van boven (vanaf de rooier, laadbrug of een trap), met de hele bak in beeld. Sleep daarna de vier bolletjes naar de <b>binnenhoeken van de bovenrand</b> van de bak. Volgorde maakt niet uit; de app herkent zelf welke kant de lengte is.</p>
+  <div id="cornerWrap" hidden>
+    <canvas id="cornerCanvas"></canvas>
+  </div>
+  <div class="row">
+    <button id="analyse" disabled>Analyseer</button>
+    <span id="busy" class="busy">Bezig met rekenen…</span>
+  </div>
+</section>
+
+<!-- STAP 3: RESULTAAT -->
+<section class="card" id="resultCard" hidden>
+  <h2><span class="step">3</span> Resultaat</h2>
+  <div class="kpis" id="kpis"></div>
+  <p class="hint" id="resultNote"></p>
+  <div id="rectWrap" style="overflow:auto;margin-top:10px;border-radius:8px"><canvas id="rectCanvas"></canvas></div>
+  <p class="hint">Tik op het beeld om in of uit te zoomen.</p>
+  <div class="row" style="font-size:13px" id="legend"></div>
+  <div class="grid" style="margin-top:8px">
+    <div class="slider"><label for="sens">Gevoeligheid</label><output id="sensO"></output><input id="sens" type="range" min="-10" max="15" step="1" value="3" style="grid-column:1/3"></div>
+    <div class="slider"><label for="sep">Scheiding knollen</label><output id="sepO"></output><input id="sep" type="range" min="30" max="100" step="5" value="60" style="grid-column:1/3"></div>
+  </div>
+  <p class="hint">Komen er te veel of te weinig ellipsen? Schuif de regelaars; de telling wordt direct opnieuw gedaan.</p>
+
+  <h3 style="font-size:15px;margin:16px 0 6px">Maatverdeling (sorteermaat, vierkante maas)</h3>
+  <table id="sizeTable"></table>
+  <p class="hint">Sorteermaat ≈ √((breedte² + dikte²)/2). Dikte = breedte × de ingestelde verhouding, omdat de dikte van boven niet zichtbaar is.</p>
+
+  <details>
+    <summary>Hoe wordt gerekend?</summary>
+    <div class="note" id="howto"></div>
+  </details>
+  <div class="row">
+    <button class="secondary" id="dlCsv">Download knollen (CSV)</button>
+    <button class="secondary" id="dlPng">Download beeld (PNG)</button>
+  </div>
+</section>
+
+<!-- STAP 4: AI -->
+<section class="card" id="aiCard" hidden>
+  <h2><span class="step">4</span> Tweede mening van Claude Haiku (optioneel)</h2>
+  <p class="hint">Stuurt het rechtgetrokken beeld naar het kleine model Claude Haiku 5.5 voor een eigen telling, maatschatting en opmerkingen over kwaliteit en tarra. Hiervoor is een eigen Anthropic API-sleutel nodig (kosten per foto: een fractie van een cent). Zonder sleutel werkt de rest van de app volledig offline.</p>
+  <label for="apiKey">Anthropic API-sleutel</label>
+  <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+  <label style="margin-top:6px"><input type="checkbox" id="rememberKey" style="width:auto"> Sleutel op dit toestel onthouden</label>
+  <div class="row"><button id="aiBtn">Vraag Claude Haiku</button><span id="aiBusy" class="busy">Wachten op antwoord…</span></div>
+  <div id="aiOut"></div>
+</section>
+
+<p class="hint" style="text-align:center;margin:18px 0 30px">Alle beeldverwerking gebeurt op dit toestel. Resultaten zijn schattingen; weeg ter controle af en toe een vracht.</p>
+</main>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   Trailer presets: binnenmaten bak (fabrieksopgave).
+   L/W = bovenrand (waar je de hoeken aanwijst), V = DIN-inhoud vlak gevuld.
+   Bronnen: Joskin Transport-brochure, Krampe BigBody-brochure, Pronar T5514.
+------------------------------------------------------------------- */
+const PRESETS = [
+  {n:"Joskin Trans-EX 9T (9 t)",            L:4.50, W:1.99, H:0.50, V:4.5},
+  {n:"Joskin Trans-CAP 4500/10C100 (10 t)", L:4.72, W:2.26, H:1.00, V:10.2},
+  {n:"Joskin Trans-CAP 5000/14C125 (12 t)", L:5.25, W:2.26, H:1.25, V:14.1},
+  {n:"Joskin Trans-CAP 5500/18BC150 (14 t)",L:5.78, W:2.26, H:1.50, V:18.5},
+  {n:"Joskin Trans-CAP 6000/20BC150 (16 t)",L:6.26, W:2.26, H:1.50, V:20.1},
+  {n:"Joskin Trans-CAP 6500/22BC150 (18 t)",L:6.73, W:2.26, H:1.50, V:21.9},
+  {n:"Joskin Trans-SPACE 7500/25BC150 (22 t)",L:7.68,W:2.26, H:1.50, V:25.1},
+  {n:"Joskin Trans-SPACE 8000/27TRC150 (26 t)",L:8.41,W:2.26,H:1.50, V:27.4},
+  {n:"Krampe BigBody 500",                  L:5.05, W:2.32, H:1.52, V:17.0},
+  {n:"Krampe BigBody 600",                  L:6.00, W:2.32, H:1.52, V:20.2},
+  {n:"Krampe BigBody 650",                  L:6.50, W:2.32, H:1.52, V:21.9},
+  {n:"Krampe BigBody 750",                  L:7.50, W:2.32, H:1.52, V:25.3},
+  {n:"Krampe BigBody 900",                  L:9.00, W:2.32, H:1.52, V:30.3},
+  {n:"Pronar T5514 (14 t)",                 L:5.50, W:2.30, H:1.50, V:19.0},
+  {n:"Eigen maten…",                        L:6.00, W:2.25, H:1.50, V:null},
+];
+
+const SIZE_CLASSES = [
+  {n:"< 35 mm",   lo:0,  hi:35,  c:"#8e9aaf"},
+  {n:"35–45 mm",  lo:35, hi:45,  c:"#6aa36a"},
+  {n:"45–55 mm",  lo:45, hi:55,  c:"#2f8f9d"},
+  {n:"55–65 mm",  lo:55, hi:65,  c:"#e0a526"},
+  {n:"65–75 mm",  lo:65, hi:75,  c:"#d1642b"},
+  {n:"≥ 75 mm",   lo:75, hi:999, c:"#b3261e"},
+];
+
+const $ = id => document.getElementById(id);
+const fmt = (x, d=0) => Number.isFinite(x) ? x.toLocaleString("nl-NL",{minimumFractionDigits:d,maximumFractionDigits:d}) : "–";
+
+/* ------------------------------ settings ------------------------------ */
+function initPresets(){
+  const sel = $("preset");
+  PRESETS.forEach((p,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=p.n + (p.V?` – ${p.L.toFixed(2)}×${p.W.toFixed(2)}×${p.H.toFixed(2)} m, ${p.V} m³`:""); sel.appendChild(o); });
+  const saved = JSON.parse(localStorage.getItem("apt_settings")||"null");
+  sel.value = saved?.preset ?? 4;
+  applyPreset(false);
+  if (saved) for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) if (saved[k]!=null && saved[k]!=="") $(k).value = saved[k];
+  sel.addEventListener("change", ()=>{ applyPreset(true); saveSettings(); });
+  for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) $(k).addEventListener("change", ()=>{ if(["L","W","H"].includes(k) && PRESETS[$("preset").value].V==null) $("V").value=(+$("L").value*+$("W").value*+$("H").value).toFixed(1); saveSettings(); if(state.result) recompute(); });
+  const key = localStorage.getItem("apt_key"); if (key){ $("apiKey").value=key; $("rememberKey").checked=true; }
+}
+function applyPreset(){
+  const p = PRESETS[$("preset").value];
+  $("L").value=p.L; $("W").value=p.W; $("H").value=p.H;
+  $("V").value = p.V ?? (p.L*p.W*p.H).toFixed(1);
+}
+function saveSettings(){
+  const s={preset:$("preset").value}; for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) s[k]=$(k).value;
+  localStorage.setItem("apt_settings", JSON.stringify(s));
+}
+function settings(){
+  const g = k => parseFloat($(k).value);
+  return {L:g("L"),W:g("W"),H:g("H"),V:g("V"),fill:g("fill")/100,kop:g("kop")/100,camH:g("camH"),bulk:g("bulk"),rho:g("rho"),tw:g("tw"),expMm:g("expMm"),corr:1+(g("corr")||0)/100,weighed:g("weighed")};
+}
+
+/* ------------------------------ photo + corners ------------------------------ */
+const state = { img:null, srcCanvas:null, corners:null, drag:-1, scale:1, rect:null, result:null };
+
+$("photo").addEventListener("change", async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const bmp = await loadImage(f);
+  // cap the working resolution at 4000 px on the long side
+  const s = Math.min(1, 4000/Math.max(bmp.width,bmp.height));
+  const c = document.createElement("canvas"); c.width=Math.round(bmp.width*s); c.height=Math.round(bmp.height*s);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  state.srcCanvas = c;
+  const w=c.width,h=c.height;
+  state.corners = [[w*.15,h*.15],[w*.85,h*.15],[w*.85,h*.85],[w*.15,h*.85]];
+  $("photoInfo").textContent = `${c.width} × ${c.height} px`;
+  $("cornerWrap").hidden=false; $("analyse").disabled=false;
+  drawCorners();
+});
+async function loadImage(file){
+  if (window.createImageBitmap){ try { return await createImageBitmap(file,{imageOrientation:"from-image"}); } catch(_){} }
+  return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
+}
+function drawCorners(loupeAt){
+  const cv=$("cornerCanvas"), src=state.srcCanvas; if(!src) return;
+  const cssW = cv.parentElement.clientWidth; const dpr = window.devicePixelRatio||1;
+  state.scale = cssW/src.width;
+  cv.style.width=cssW+"px"; cv.style.height=(src.height*state.scale)+"px";
+  cv.width=Math.round(cssW*dpr); cv.height=Math.round(src.height*state.scale*dpr);
+  const ctx=cv.getContext("2d"); const k=state.scale*dpr;
+  ctx.drawImage(src,0,0,cv.width,cv.height);
+  const P=state.corners.map(([x,y])=>[x*k,y*k]);
+  ctx.lineWidth=2*dpr; ctx.strokeStyle="#ffd54a"; ctx.fillStyle="rgba(255,213,74,.12)";
+  ctx.beginPath(); orderCorners(P).forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p)); ctx.closePath(); ctx.fill(); ctx.stroke();
+  P.forEach((p,i)=>{ ctx.beginPath(); ctx.arc(p[0],p[1],11*dpr,0,7); ctx.fillStyle=i===state.drag?"#ff7a00":"#ffd54a"; ctx.fill(); ctx.lineWidth=2*dpr; ctx.strokeStyle="#000"; ctx.stroke();
+    ctx.fillStyle="#000"; ctx.font=`bold ${12*dpr}px system-ui`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(i+1,p[0],p[1]); });
+  if (loupeAt){ // magnifier so the finger does not hide the corner
+    const [sx,sy]=loupeAt, r=60*dpr, z=3, px=sx*k<cv.width/2?cv.width-r-10*dpr:r+10*dpr, py=r+10*dpr;
+    ctx.save(); ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.clip();
+    const sw=2*r/(z*k);
+    ctx.drawImage(src, sx-sw/2, sy-sw/2, sw, sw, px-r, py-r, 2*r, 2*r);
+    ctx.restore(); ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.lineWidth=3*dpr; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px-12*dpr,py); ctx.lineTo(px+12*dpr,py); ctx.moveTo(px,py-12*dpr); ctx.lineTo(px,py+12*dpr); ctx.strokeStyle="#ff2d2d"; ctx.lineWidth=1.5*dpr; ctx.stroke();
+  }
+}
+(function cornerEvents(){
+  const cv=$("cornerCanvas");
+  const pos = e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/state.scale,(e.clientY-r.top)/state.scale]; };
+  cv.addEventListener("pointerdown", e=>{
+    if(!state.corners) return; const p=pos(e); let best=-1,bd=1e9;
+    state.corners.forEach((c,i)=>{ const d=Math.hypot(c[0]-p[0],c[1]-p[1])*state.scale; if(d<bd){bd=d;best=i;} });
+    if (bd<40){ state.drag=best; cv.setPointerCapture(e.pointerId); drawCorners(state.corners[best]); }
+  });
+  cv.addEventListener("pointermove", e=>{ if(state.drag<0) return; const p=pos(e); const s=state.srcCanvas;
+    state.corners[state.drag]=[Math.max(0,Math.min(s.width,p[0])),Math.max(0,Math.min(s.height,p[1]))]; drawCorners(state.corners[state.drag]); });
+  const up=()=>{ if(state.drag>=0){ state.drag=-1; drawCorners(); } };
+  cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+  window.addEventListener("resize", ()=>{ drawCorners(); if(state.result) drawResult(); });
+})();
+
+/* ------------------------------ geometry ------------------------------ */
+// Homography H mapping pts a[i] -> b[i] (4 pairs). Returns 9-array, h8 = 1.
+function homography(a,b){
+  const A=[],B=[];
+  for(let i=0;i<4;i++){ const [x,y]=a[i],[u,v]=b[i];
+    A.push([x,y,1,0,0,0,-u*x,-u*y]); B.push(u);
+    A.push([0,0,0,x,y,1,-v*x,-v*y]); B.push(v); }
+  const h=solve(A,B); h.push(1); return h;
+}
+function solve(A,B){ // Gaussian elimination with partial pivoting
+  const n=B.length, M=A.map((r,i)=>[...r,B[i]]);
+  for(let c=0;c<n;c++){ let p=c; for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r;
+    [M[c],M[p]]=[M[p],M[c]]; const d=M[c][c]; if (Math.abs(d)<1e-12) throw new Error("Hoekpunten liggen op één lijn");
+    for(let r=0;r<n;r++){ if(r===c) continue; const f=M[r][c]/d; for(let k=c;k<=n;k++) M[r][k]-=f*M[c][k]; } }
+  return M.map((r,i)=>r[n]/r[i]);
+}
+// Sort 4 points clockwise starting top-left-ish, then decide which edge is the length.
+function orderCorners(P){
+  const cx=P.reduce((s,p)=>s+p[0],0)/4, cy=P.reduce((s,p)=>s+p[1],0)/4;
+  const Q=[...P].sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));
+  let s=0; for(let i=0;i<4;i++) if(Q[i][0]+Q[i][1]<Q[s][0]+Q[s][1]) s=i;
+  return [0,1,2,3].map(i=>Q[(s+i)%4]);
+}
+const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+
+// Warp the quad to a top-down rectangle (outW x outH) with bilinear sampling.
+function rectify(src, quad, outW, outH){
+  const sctx=src.getContext("2d"), sd=sctx.getImageData(0,0,src.width,src.height), S=sd.data, sw=src.width, sh=src.height;
+  const H = homography([[0,0],[outW,0],[outW,outH],[0,outH]], quad);
+  const out=new Uint8ClampedArray(outW*outH*4);
+  for(let y=0;y<outH;y++){ for(let x=0;x<outW;x++){
+    const X=x+.5,Y=y+.5, w=H[6]*X+H[7]*Y+H[8];
+    let u=(H[0]*X+H[1]*Y+H[2])/w-.5, v=(H[3]*X+H[4]*Y+H[5])/w-.5;
+    u=Math.max(0,Math.min(sw-1.001,u)); v=Math.max(0,Math.min(sh-1.001,v));
+    const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0, i00=(y0*sw+x0)*4, i10=i00+4, i01=i00+sw*4, i11=i01+4, o=(y*outW+x)*4;
+    for(let c=0;c<3;c++) out[o+c]=(S[i00+c]*(1-fx)+S[i10+c]*fx)*(1-fy)+(S[i01+c]*(1-fx)+S[i11+c]*fx)*fy;
+    out[o+3]=255; } }
+  return {data:out,w:outW,h:outH};
+}
+
+/* ------------------------------ detection ------------------------------ */
+// Pure function: rgba image + parameters -> list of tuber blobs (in px).
+function detectTubers(img, p){
+  const {w,h,data}=img, N=w*h;
+  const rExp=p.rExpPx;
+  // 1. luminance
+  let g=new Float32Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4) g[i]=0.299*data[j]+0.587*data[j+1]+0.114*data[j+2];
+  // 2. light smoothing against skin texture
+  const rb=Math.max(1,Math.round(rExp*0.12)); g=boxBlur(boxBlur(g,w,h,rb),w,h,rb);
+  // 3. adaptive threshold: tuber tops are lighter than the shadowed gaps around them
+  const win=Math.max(3,Math.round(rExp*2.4)); const mean=localMean(g,w,h,win);
+  // strict mask (cores, for finding seeds) and a looser mask (to grow each tuber out to
+  // its darker, shaded edge so the measured size is not too small)
+  const fg=new Uint8Array(N), grow=new Uint8Array(N), margin=Math.round(p.marginPx);
+  const k=1-p.sens, kl=k-0.18;
+  for(let y=margin;y<h-margin;y++) for(let x=margin;x<w-margin;x++){ const i=y*w+x, m=mean[i]; if(g[i]>m*kl){ grow[i]=1; if(g[i]>m*k) fg[i]=1; } }
+  // 4. distance transform (chamfer 3-4) -> distance to nearest gap, in px
+  const dt=chamfer(fg,w,h);
+  // 5. seeds = local maxima of the distance map, at least `sep*rExp` apart
+  const rs=Math.max(2,Math.round(rExp*p.sep)), mx=maxFilter(dt,w,h,rs), minDT=rExp*0.30;
+  const cand=[];
+  for(let i=0;i<N;i++) if(dt[i]>=minDT && dt[i]>=mx[i]) cand.push(i);
+  cand.sort((a,b)=>dt[b]-dt[a]);
+  const cell=rs, gw=Math.ceil(w/cell)+1, grid=new Map(), seeds=[];
+  for(const i of cand){ const x=i%w,y=(i/w)|0, gx=(x/cell)|0, gy=(y/cell)|0; let ok=true;
+    for(let yy=gy-1;yy<=gy+1&&ok;yy++) for(let xx=gx-1;xx<=gx+1&&ok;xx++){ const L=grid.get(yy*gw+xx); if(L) for(const s of L){ if((s[0]-x)**2+(s[1]-y)**2<rs*rs){ok=false;break;} } }
+    if(ok){ const key=gy*gw+gx; if(!grid.has(key)) grid.set(key,[]); grid.get(key).push([x,y]); seeds.push([x,y,dt[i]]); } }
+  // 6. grow each seed over the foreground (geodesic Voronoi ~ watershed), limited reach
+  const lab=new Int32Array(N).fill(-1), steps=new Uint16Array(N), q=new Int32Array(N); let qh=0,qt=0;
+  seeds.forEach((s,k)=>{ const i=s[1]*w+s[0]; lab[i]=k; q[qt++]=i; });
+  const reach=Math.round(rExp*2.2);
+  while(qh<qt){ const i=q[qh++], x=i%w, l=lab[i], st=steps[i]+1; if(st>reach) continue;
+    if(x>0&&grow[i-1]&&lab[i-1]<0){lab[i-1]=l;steps[i-1]=st;q[qt++]=i-1;}
+    if(x<w-1&&grow[i+1]&&lab[i+1]<0){lab[i+1]=l;steps[i+1]=st;q[qt++]=i+1;}
+    if(i>=w&&grow[i-w]&&lab[i-w]<0){lab[i-w]=l;steps[i-w]=st;q[qt++]=i-w;}
+    if(i<N-w&&grow[i+w]&&lab[i+w]<0){lab[i+w]=l;steps[i+w]=st;q[qt++]=i+w;} }
+  // 7. shape of each region from second moments -> ellipse axes
+  const M=seeds.map(()=>({n:0,sx:0,sy:0,sxx:0,syy:0,sxy:0}));
+  for(let i=0;i<N;i++){ const l=lab[i]; if(l<0) continue; const x=i%w,y=(i/w)|0,m=M[l]; m.n++; m.sx+=x; m.sy+=y; m.sxx+=x*x; m.syy+=y*y; m.sxy+=x*y; }
+  const blobs=[], minArea=Math.PI*rExp*rExp*0.12;
+  M.forEach((m,k)=>{
+    if(m.n<minArea) return;
+    const cx=m.sx/m.n, cy=m.sy/m.n, a=m.sxx/m.n-cx*cx, b=m.syy/m.n-cy*cy, c=m.sxy/m.n-cx*cy;
+    const t=(a+b)/2, d=Math.sqrt(Math.max(0,((a-b)/2)**2+c*c)), l1=t+d, l2=Math.max(1e-6,t-d);
+    const len=4*Math.sqrt(l1), wid=4*Math.sqrt(l2), ang=0.5*Math.atan2(2*c,a-b);
+    if(len/wid>3.2) return; // sticks, rim edges, clod strips
+    // fill ratio: region area vs its ellipse; low = irregular / partly hidden
+    const fillR=m.n/(Math.PI*len*wid/4);
+    blobs.push({x:cx,y:cy,len,wid,ang,area:m.n,fill:fillR,edge:cx<margin+len/2||cy<margin+len/2||cx>w-margin-len/2||cy>h-margin-len/2});
+  });
+  return {blobs, fgShare: fg.reduce((s,v)=>s+v,0)/N};
+}
+function boxBlur(a,w,h,r){
+  const tmp=new Float32Array(a.length), out=new Float32Array(a.length), d=2*r+1;
+  for(let y=0;y<h;y++){ let s=0; const o=y*w; for(let x=-r;x<=r;x++) s+=a[o+Math.min(w-1,Math.max(0,x))];
+    for(let x=0;x<w;x++){ tmp[o+x]=s/d; s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]; } }
+  for(let x=0;x<w;x++){ let s=0; for(let y=-r;y<=r;y++) s+=tmp[Math.min(h-1,Math.max(0,y))*w+x];
+    for(let y=0;y<h;y++){ out[y*w+x]=s/d; s+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]; } }
+  return out;
+}
+function localMean(a,w,h,r){
+  const I=new Float64Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){ let s=0; for(let x=0;x<w;x++){ s+=a[y*w+x]; I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s; } }
+  const out=new Float32Array(w*h);
+  for(let y=0;y<h;y++){ const y0=Math.max(0,y-r),y1=Math.min(h,y+r+1);
+    for(let x=0;x<w;x++){ const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1);
+      out[y*w+x]=(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0)); } }
+  return out;
+}
+function chamfer(fg,w,h){
+  const INF=1e9, d=new Float32Array(w*h);
+  for(let i=0;i<d.length;i++) d[i]=fg[i]?INF:0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; if(!d[i]) continue; let v=d[i];
+    if(x>0) v=Math.min(v,d[i-1]+3); if(y>0){ v=Math.min(v,d[i-w]+3); if(x>0) v=Math.min(v,d[i-w-1]+4); if(x<w-1) v=Math.min(v,d[i-w+1]+4);} d[i]=v; }
+  for(let y=h-1;y>=0;y--) for(let x=w-1;x>=0;x--){ const i=y*w+x; if(!d[i]) continue; let v=d[i];
+    if(x<w-1) v=Math.min(v,d[i+1]+3); if(y<h-1){ v=Math.min(v,d[i+w]+3); if(x<w-1) v=Math.min(v,d[i+w+1]+4); if(x>0) v=Math.min(v,d[i+w-1]+4);} d[i]=v; }
+  for(let i=0;i<d.length;i++) d[i]/=3;
+  return d;
+}
+function maxFilter(a,w,h,r){
+  const tmp=new Float32Array(a.length), out=new Float32Array(a.length);
+  for(let y=0;y<h;y++){ const o=y*w; for(let x=0;x<w;x++){ let m=0; const x0=Math.max(0,x-r),x1=Math.min(w-1,x+r); for(let k=x0;k<=x1;k++) if(a[o+k]>m) m=a[o+k]; tmp[o+x]=m; } }
+  for(let x=0;x<w;x++) for(let y=0;y<h;y++){ let m=0; const y0=Math.max(0,y-r),y1=Math.min(h-1,y+r); for(let k=y0;k<=y1;k++){ const v=tmp[k*w+x]; if(v>m) m=v; } out[y*w+x]=m; }
+  return out;
+}
+
+/* ------------------------------ estimates ------------------------------ */
+// Turn blobs (px) into tubers (mm, g) and load totals.
+function estimate(blobs, s, pxPerCm, rectAreaM2){
+  // depth of the pile surface below the rim: photo scale is set at the rim, so
+  // anything lower looks smaller. Correct with the camera height above the rim.
+  const depth = s.fill<1 ? s.H*(1-s.fill) : -s.kop*0.5; // m, negative = above rim (heap)
+  const par = Math.max(0.5,(s.camH+depth)/s.camH)*s.corr;
+  const tubers = blobs.map(b=>{
+    const L=b.len/pxPerCm*10*par, W=b.wid/pxPerCm*10*par, T=W*s.tw;
+    const maat=Math.sqrt((W*W+T*T)/2);
+    const g=s.rho*Math.PI/6*(L/10)*(W/10)*(T/10);
+    return {...b, Lmm:L, Wmm:W, Tmm:T, maat, g};
+  });
+  // partly hidden tubers look too small: use the larger, well-filled ones for the mean
+  const good = tubers.filter(t=>!t.edge && t.fill>0.65);
+  const pool = (good.length>=10?good:tubers).slice().sort((a,b)=>a.g-b.g);
+  const trimmed = pool.slice(Math.floor(pool.length*0.25));
+  const meanG = trimmed.reduce((s,t)=>s+t.g,0)/Math.max(1,trimmed.length);
+  const med = arr => { const a=arr.slice().sort((x,y)=>x-y); return a.length? a[Math.floor(a.length/2)]:NaN; };
+  // load volume: flat part + heap (kop) approximated as a ridge with 40% of the box
+  const vFlat = s.V * Math.min(1,s.fill);
+  const vKop  = s.fill>=1 ? s.L*s.W*s.kop*0.4 : 0;
+  const vol = vFlat+vKop, mass = s.weighed>0 ? s.weighed : vol*s.bulk;
+  const count = mass*1000/meanG;
+  // size distribution from the reliable pool, by count and by weight
+  const classes = SIZE_CLASSES.map(c=>{ const sel=pool.filter(t=>t.maat>=c.lo&&t.maat<c.hi); return {...c, cnt:sel.length, g:sel.reduce((s,t)=>s+t.g,0)}; });
+  const totN=classes.reduce((s,c)=>s+c.cnt,0), totG=classes.reduce((s,c)=>s+c.g,0);
+  classes.forEach(c=>{ c.pn=c.cnt/Math.max(1,totN); c.pg=c.g/Math.max(1e-9,totG); });
+  return { tubers, visible:tubers.length, density:tubers.length/rectAreaM2, meanG, medL:med(pool.map(t=>t.Lmm)), medW:med(pool.map(t=>t.Wmm)), medMaat:med(pool.map(t=>t.maat)),
+           vol, mass, count, classes, par, depth, poolN:pool.length };
+}
+
+/* ------------------------------ pipeline + UI ------------------------------ */
+$("analyse").addEventListener("click", ()=>{ $("busy").classList.add("on"); $("analyse").disabled=true; setTimeout(()=>{ try{ runAnalysis(); } catch(e){ alert(e.message); console.error(e);} finally{ $("busy").classList.remove("on"); $("analyse").disabled=false; } },30); });
+["sens","sep"].forEach(id=>$(id).addEventListener("input", ()=>{ updateSliderLabels(); clearTimeout(state.t); state.t=setTimeout(()=>{ if(state.rect){ detect(false); recompute(); } },120); }));
+function updateSliderLabels(){ $("sensO").textContent=$("sens").value; $("sepO").textContent=(+$("sep").value/100).toFixed(2); }
+
+function runAnalysis(){
+  const s=settings();
+  if(!(s.L>0&&s.W>0)) throw new Error("Vul lengte en breedte van de bak in.");
+  const Q=orderCorners(state.corners);
+  // which pair of opposite edges is the long side of the box?
+  const e01=(dist(Q[0],Q[1])+dist(Q[2],Q[3]))/2, e12=(dist(Q[1],Q[2])+dist(Q[3],Q[0]))/2;
+  const longIsX = e01>=e12;
+  const pxPerCmSrc = Math.max(e01,e12)/(s.L*100);
+  const expRadiusCm = s.expMm/20;
+  // aim for ~13 px radius per tuber, but never upsample more than 1.3x the source
+  let ppc = Math.min(13/expRadiusCm, pxPerCmSrc*1.3);
+  ppc = Math.max(ppc, 1);
+  const maxPx = 5e6; // keep phones happy
+  if (s.L*s.W*1e4*ppc*ppc > maxPx) ppc = Math.sqrt(maxPx/(s.L*s.W*1e4));
+  const outW = Math.round((longIsX?s.L:s.W)*100*ppc), outH=Math.round((longIsX?s.W:s.L)*100*ppc);
+  state.rect = rectify(state.srcCanvas, Q, outW, outH);
+  state.ppc = ppc; state.pxPerCmSrc=pxPerCmSrc; state.areaM2=s.L*s.W; state.rExpPx = expRadiusCm*ppc;
+  detect($("autoSize").checked);
+  recompute();
+  $("resultCard").hidden=false; $("aiCard").hidden=false;
+  $("resultCard").scrollIntoView({behavior:"smooth"});
+}
+function detect(autoTune){
+  const s=settings();
+  const par = { rExpPx: state.rExpPx, sens:+$("sens").value/100, sep:+$("sep").value/100, marginPx: 3*state.ppc };
+  let r = detectTubers(state.rect, par);
+  if (autoTune && r.blobs.length>=15){
+    const wids=r.blobs.filter(b=>!b.edge && b.fill>0.65).map(b=>b.wid).sort((a,b)=>a-b);
+    if (wids.length>=10){ const medW=wids[Math.floor(wids.length*0.6)]; const newR=medW/2;
+      if (Math.abs(newR-state.rExpPx)/state.rExpPx>0.15){ state.rExpPx=newR; par.rExpPx=newR; r=detectTubers(state.rect, par); } }
+  }
+  state.det = r;
+}
+function recompute(){
+  const s=settings();
+  state.result = estimate(state.det.blobs, s, state.ppc, state.areaM2);
+  drawResult(); renderTables(s);
+}
+function colorFor(m){ return (SIZE_CLASSES.find(c=>m>=c.lo&&m<c.hi)||SIZE_CLASSES[0]).c; }
+function drawResult(){
+  const cv=$("rectCanvas"), R=state.rect, res=state.result; if(!R||!res) return;
+  cv.width=R.w; cv.height=R.h; cv.style.width=state.zoom?Math.max(100,R.w/(window.devicePixelRatio||1)/ $("rectWrap").clientWidth*100)+"%":"100%"; cv.style.maxWidth="none";
+  const ctx=cv.getContext("2d"); ctx.putImageData(new ImageData(R.data,R.w,R.h),0,0);
+  ctx.lineWidth=Math.max(1.5,R.w/900);
+  for(const t of res.tubers){ ctx.beginPath(); ctx.ellipse(t.x,t.y,t.len/2,t.wid/2,t.ang,0,7); ctx.strokeStyle=colorFor(t.maat); ctx.globalAlpha=(t.edge||t.fill<=0.65)?0.5:1; ctx.stroke(); }
+  ctx.globalAlpha=1;
+  $("legend").innerHTML = SIZE_CLASSES.map(c=>`<span><span class="sw" style="background:${c.c}"></span>${c.n}</span>`).join(" &nbsp; ");
+}
+function renderTables(s){
+  const r=state.result;
+  const kp=[
+    [fmt(r.count,0), "knollen totaal (schatting)"],
+    [fmt(r.mass/1000,1)+" t", s.weighed>0 ? "gewicht vracht (weegbon)" : "gewicht vracht ("+fmt(r.vol,1)+" m³ × "+fmt(s.bulk)+" kg/m³)"],
+    [fmt(r.meanG,0)+" g", "gemiddeld knolgewicht"],
+    [fmt(r.medMaat,0)+" mm", "mediane sorteermaat"],
+    [fmt(r.medL,0)+" × "+fmt(r.medW,0)+" mm", "mediane lengte × breedte"],
+    [fmt(r.visible,0), "zichtbare knollen bovenlaag ("+fmt(r.density,0)+" /m²)"],
+  ];
+  $("kpis").innerHTML=kp.map(([v,l])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  const warn=[];
+  if (state.pxPerCmSrc < 2.5) warn.push(`Lage resolutie (${fmt(state.pxPerCmSrc,1)} px/cm): kom dichterbij of zoom in.`);
+  if (r.visible < 30) warn.push("Weinig knollen gevonden: controleer de hoekpunten en de regelaars.");
+  if (Math.abs(r.par/s.corr-1)>0.03) warn.push(`Maten zijn ${fmt((r.par/s.corr-1)*100,0)}% gecorrigeerd omdat het stortvlak ${fmt(Math.abs(r.depth)*100,0)} cm ${r.depth>0?"onder":"boven"} de rand ligt.`);
+  $("resultNote").innerHTML = warn.map(x=>"⚠️ "+x).join("<br>");
+  const maxP=Math.max(...r.classes.map(c=>c.pg),0.01);
+  $("sizeTable").innerHTML = `<tr><th>Klasse</th><th>Aantal</th><th>% aantal</th><th>% gewicht</th><th style="width:30%"></th></tr>` +
+    r.classes.map(c=>`<tr><td><span class="sw" style="background:${c.c}"></span>${c.n}</td><td>${c.cnt}</td><td>${fmt(c.pn*100,0)}%</td><td>${fmt(c.pg*100,0)}%</td><td><div class="bar" style="width:${(c.pg/maxP*100).toFixed(0)}%;background:${c.c}"></div></td></tr>`).join("");
+  $("howto").innerHTML = `
+   <b>1. Schaal.</b> De vier hoekpunten van de bovenrand worden rechtgetrokken naar een bovenaanzicht van ${fmt(s.L,2)} × ${fmt(s.W,2)} m (${fmt(state.ppc,1)} px/cm; foto heeft ${fmt(state.pxPerCmSrc,1)} px/cm).<br>
+   <b>2. Knollen.</b> Lichte knoltoppen worden gescheiden van de donkere schaduwen ertussen; elke knol krijgt een ellips. Van de ${r.visible} zichtbare knollen worden ${r.poolN} goed zichtbare gebruikt voor maat en gewicht.<br>
+   <b>3. Knolgewicht.</b> Ellipsoïde: π/6 × lengte × breedte × dikte × ${s.rho} g/cm³, met dikte = ${s.tw} × breedte. Gemiddeld ${fmt(r.meanG,0)} g (kleinste 15% weggelaten omdat die vaak half bedekt zijn).<br>
+   <b>4. Vracht.</b> ${fmt(s.V,1)} m³ × ${fmt(s.fill*100,0)}% vulgraad${s.kop>0&&s.fill>=1?` + kop ${fmt(s.kop*100,0)} cm (≈ ${fmt(s.L*s.W*s.kop*0.4,1)} m³)`:""} = ${fmt(r.vol,1)} m³ × ${fmt(s.bulk)} kg/m³ = ${fmt(r.mass/1000,1)} t.<br>
+   ${s.weighed>0?`<b>Weegbon:</b> gewicht ${fmt(s.weighed)} kg gebruikt in plaats van de volumeschatting.<br>`:""}
+   <b>5. Aantal.</b> ${fmt(r.mass,0)} kg / ${fmt(r.meanG,0)} g = ${fmt(r.count,0)} knollen.<br>
+   <i>Alleen de bovenlaag is zichtbaar. Het aantal en de maatverdeling gaan ervan uit dat de bovenlaag representatief is voor de hele vracht.</i>`;
+}
+
+/* ------------------------------ downloads ------------------------------ */
+function download(name, blob){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); }
+$("dlCsv").addEventListener("click", ()=>{
+  const r=state.result; if(!r) return;
+  const rows=[["nr","x_cm","y_cm","lengte_mm","breedte_mm","dikte_mm","sorteermaat_mm","gewicht_g","rand","vulling"]];
+  r.tubers.forEach((t,i)=>rows.push([i+1,(t.x/state.ppc).toFixed(1),(t.y/state.ppc).toFixed(1),t.Lmm.toFixed(1),t.Wmm.toFixed(1),t.Tmm.toFixed(1),t.maat.toFixed(1),t.g.toFixed(0),t.edge?1:0,t.fill.toFixed(2)]));
+  download("knollen.csv", new Blob([rows.map(r=>r.join(";")).join("\n")],{type:"text/csv"}));
+});
+$("rectCanvas").addEventListener("click", ()=>{ state.zoom=!state.zoom; drawResult(); });
+$("dlPng").addEventListener("click", ()=> $("rectCanvas").toBlob(b=>download("trailer-analyse.png",b),"image/png"));
+
+/* ------------------------------ Claude Haiku (optional) ------------------------------ */
+$("aiBtn").addEventListener("click", async ()=>{
+  const key=$("apiKey").value.trim(), out=$("aiOut");
+  if(!key){ out.innerHTML='<p class="err">Vul eerst een API-sleutel in.</p>'; return; }
+  if($("rememberKey").checked) localStorage.setItem("apt_key",key); else localStorage.removeItem("apt_key");
+  const s=settings(), R=state.rect;
+  // downscale to max 1568 px long side (the model resizes larger images anyway)
+  const k=Math.min(1,1568/Math.max(R.w,R.h)), c=document.createElement("canvas");
+  c.width=Math.round(R.w*k); c.height=Math.round(R.h*k);
+  const t=document.createElement("canvas"); t.width=R.w; t.height=R.h; t.getContext("2d").putImageData(new ImageData(R.data,R.w,R.h),0,0);
+  c.getContext("2d").drawImage(t,0,0,c.width,c.height);
+  const b64=c.toDataURL("image/jpeg",0.88).split(",")[1];
+  const longCm=Math.max(s.L,s.W)*100, shortCm=Math.min(s.L,s.W)*100;
+  const prompt=`Dit is een rechtgetrokken bovenaanzicht van de laadbak van een landbouwkipper vol aardappelen. `+
+   `Het beeld beslaat precies ${longCm.toFixed(0)} cm (breedte van het beeld) bij ${shortCm.toFixed(0)} cm (hoogte van het beeld); `+
+   `1 pixel is dus ongeveer ${(longCm*10/c.width).toFixed(1)} mm. `+
+   `Tel de zichtbare knollen in de bovenlaag (schat bij grote aantallen per deel van de bak en tel op), `+
+   `schat de gemiddelde lengte en breedte in mm met deze schaal, verdeel de zichtbare knollen over de sorteermaten `+
+   `(<35, 35-45, 45-55, 55-65, 65-75, >=75 mm vierkante maas) als percentage van het aantal, `+
+   `en noteer kort wat je ziet aan kwaliteit (groen, beschadigd, rot, misvormd) en tarra (grond, kluiten, stenen, loof). Antwoord in het Nederlands.`;
+  const pct={type:"number"};
+  const schema={type:"object",additionalProperties:false,
+    required:["zichtbare_knollen","gem_lengte_mm","gem_breedte_mm","maatverdeling_pct","kwaliteit","tarra","betrouwbaarheid"],
+    properties:{
+      zichtbare_knollen:{type:"integer"}, gem_lengte_mm:{type:"number"}, gem_breedte_mm:{type:"number"},
+      maatverdeling_pct:{type:"object",additionalProperties:false,required:["lt35","m35_45","m45_55","m55_65","m65_75","ge75"],
+        properties:{lt35:pct,m35_45:pct,m45_55:pct,m55_65:pct,m65_75:pct,ge75:pct}},
+      kwaliteit:{type:"string"}, tarra:{type:"string"}, betrouwbaarheid:{type:"string",enum:["laag","middel","hoog"]}
+    }};
+  $("aiBusy").classList.add("on"); $("aiBtn").disabled=true; out.innerHTML="";
+  try{
+    const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+      headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:8000,
+        output_config:{effort:"low",format:{type:"json_schema",schema}},
+        messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})});
+    const j=await resp.json();
+    if(!resp.ok) throw new Error(j?.error?.message||("HTTP "+resp.status));
+    if(j.stop_reason==="refusal") throw new Error("Het model weigerde dit verzoek.");
+    const txt=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+    const a=JSON.parse(txt), m=a.maatverdeling_pct, r=state.result;
+    const local=r.classes.map(c=>c.pn*100);
+    const ai=[m.lt35,m.m35_45,m.m45_55,m.m55_65,m.m65_75,m.ge75];
+    const aiMeanG = s.rho*Math.PI/6*(a.gem_lengte_mm/10)*(a.gem_breedte_mm/10)*(a.gem_breedte_mm*s.tw/10);
+    out.innerHTML=`<table style="margin-top:10px">
+      <tr><th></th><th>Deze app</th><th>Claude Haiku</th></tr>
+      <tr><td>Zichtbare knollen</td><td>${fmt(r.visible)}</td><td>${fmt(a.zichtbare_knollen)}</td></tr>
+      <tr><td>Gem. lengte × breedte</td><td>${fmt(r.medL)} × ${fmt(r.medW)} mm</td><td>${fmt(a.gem_lengte_mm)} × ${fmt(a.gem_breedte_mm)} mm</td></tr>
+      <tr><td>Knolgewicht → totaal aantal</td><td>${fmt(r.meanG)} g → ${fmt(r.count)}</td><td>${fmt(aiMeanG)} g → ${fmt(r.mass*1000/aiMeanG)}</td></tr>
+      ${SIZE_CLASSES.map((c,i)=>`<tr><td><span class="sw" style="background:${c.c}"></span>${c.n}</td><td>${fmt(local[i])}%</td><td>${fmt(ai[i])}%</td></tr>`).join("")}
+    </table>
+    <p><b>Kwaliteit:</b> ${esc(a.kwaliteit)}<br><b>Tarra:</b> ${esc(a.tarra)}<br><b>Betrouwbaarheid volgens model:</b> ${esc(a.betrouwbaarheid)}</p>`;
+  }catch(e){ out.innerHTML=`<p class="err">Mislukt: ${esc(e.message)}</p>`; }
+  finally{ $("aiBusy").classList.remove("on"); $("aiBtn").disabled=false; }
+});
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+initPresets(); updateSliderLabels();
+</script>
+</body>
+</html>
