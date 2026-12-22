@@ -73,7 +73,7 @@
     <li><a href="https://www.krampe.de/fileadmin/content/Prospekte/bigbody_probody/20251027_BigBody_EN.pdf" target="_blank" rel="noopener">Krampe BigBody-brochure</a>: breedte 2,22–2,32 m, zijhoogte 1,52 m, lengte 4,65–9,8 m</li>
     <li><a href="https://pronar.pl/en/produkt/pronar-t5514-heavy-duty-agricultural-box-trailer-for-professional-transport/" target="_blank" rel="noopener">Pronar T5514</a>: 5,50 × 2,24–2,30 × 1,50 m, 19 m³</li>
   </ul>
-  <p><b>Knollen herkennen.</b> Dit gebeurt met klassieke beeldbewerking op je toestel, zonder AI-model of internet. De lichte knoltoppen worden gescheiden van de donkere schaduwen ertussen, en elke knol krijgt een ellips. Alleen de bovenlaag is zichtbaar.</p>
+  <p><b>Knollen herkennen.</b> Dit gebeurt met klassieke beeldbewerking op je toestel, zonder AI-model of internet. De lichte knoltoppen worden gescheiden van de donkere schaduwen ertussen, en elke knol krijgt een ellips. Knollen die schuin zijn gezien lijken uitgerekt; de app rekent dat terug met de camerapositie. Alleen de bovenlaag is zichtbaar. In fel zonlicht met harde schaduwen vallen de knollen te klein uit.</p>
   <p><b>Gewicht en aantal.</b></p>
   <ul>
     <li>Het knolgewicht is berekend als ellipsoïde: π/6 × lengte × breedte × dikte × 1,08 g/cm³. Aardappelen wegen meestal 1,06–1,10 g/cm³.</li>
@@ -219,16 +219,18 @@ const $ = id => document.getElementById(id);
 const fmt = (x, d=0) => Number.isFinite(x) ? x.toLocaleString("nl-NL",{minimumFractionDigits:d,maximumFractionDigits:d}) : "–";
 
 /* ------------------------------ settings ------------------------------ */
+const FIELDS=["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"];
+const PER_PHOTO=["camH","weighed"];            // belong to one load: never carried over to the next
+const RESCALE=["L","W","expMm"];               // change the scale of the image: needs a new analysis
 function initPresets(){
   const sel = $("preset");
   PRESETS.forEach((p,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=p.n + (p.V&&!p.auto?` – ${p.L.toFixed(2)}×${p.W.toFixed(2)}×${p.H.toFixed(2)} m, ${p.V} m³`:""); sel.appendChild(o); });
   const saved = JSON.parse(localStorage.getItem("apt_settings2")||"null");
   sel.value = saved?.preset ?? 0;
   applyPreset(false);
-  if (saved) for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) if (saved[k]!=null && saved[k]!=="") $(k).value = saved[k];
-  sel.addEventListener("change", ()=>{ applyPreset(true); state.manualL=false; updateDerived(); saveSettings(); if(state.result) recompute(); });
-  for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) $(k).addEventListener("change", ()=>{ if(k==="L" && isAuto()){ state.manualL=true; $("reDerive").hidden=false; } if(k==="camH") state.manualCam=true; if(["L","W"].includes(k)) updateDerived(); if(k==="W" && isAuto()) updateDerived(); if(["L","W","H"].includes(k) && PRESETS[$("preset").value].V==null) $("V").value=(+$("L").value*+$("W").value*+$("H").value).toFixed(1); saveSettings(); if(state.result) recompute(); });
-
+  if (saved) for (const k of FIELDS) if (!PER_PHOTO.includes(k) && saved[k]!=null && saved[k]!=="") $(k).value = saved[k];
+  sel.addEventListener("change", ()=>{ applyPreset(true); state.manualL=false; updateDerived(); saveSettings(); if(state.result) runAnalysis(); });
+  for (const k of FIELDS) $(k).addEventListener("change", ()=>{ if(k==="L" && isAuto()){ state.manualL=true; $("reDerive").hidden=false; } if(k==="camH") state.manualCam=true; if(["L","W"].includes(k)) updateDerived(); if(k==="W" && isAuto()) updateDerived(); if(["L","W","H"].includes(k) && PRESETS[$("preset").value].V==null) $("V").value=(+$("L").value*+$("W").value*+$("H").value).toFixed(1); saveSettings(); if(state.result){ if(RESCALE.includes(k)) runAnalysis(); else recompute(); } });
 }
 const isAuto = ()=> !!PRESETS[$("preset").value].auto;
 function applyPreset(){
@@ -239,7 +241,7 @@ function applyPreset(){
   $("V").value = p.V ?? (p.L*p.W*p.H).toFixed(1);
 }
 function saveSettings(){
-  const s={preset:$("preset").value}; for (const k of ["L","W","H","V","fill","kop","camH","bulk","rho","tw","expMm","corr","weighed"]) s[k]=$(k).value;
+  const s={preset:$("preset").value}; for (const k of FIELDS) if(!PER_PHOTO.includes(k)) s[k]=$(k).value;
   localStorage.setItem("apt_settings2", JSON.stringify(s));
 }
 function settings(){
@@ -248,13 +250,15 @@ function settings(){
 }
 
 /* ------------------------------ photo + corners ------------------------------ */
-const state = { focal35:null, manualL:false, derived:null, img:null, srcCanvas:null, corners:null, drag:-1, scale:1, rect:null, result:null };
+const state = { focal35:null, manualL:false, derived:null, img:null, srcCanvas:null, corners:null, drag:-1, scale:1, rect:null, det:null, result:null, cam:null, job:0, pending:false };
 
 $("photo").addEventListener("change", async e=>{
   const f = e.target.files[0]; if(!f) return;
   try { state.focal35 = readFocal35(new DataView(await f.slice(0,256*1024).arrayBuffer())); } catch(_){ state.focal35=null; }
   state.manualL=false; $("reDerive").hidden=true;
+  clearResult(); state.manualCam=false; $("camH").value=$("camH").defaultValue; $("weighed").value="";
   const bmp = await loadImage(f);
+  clearResult(); // also drops an analysis started while the photo was loading
   // cap the working resolution at 4000 px on the long side
   const s = Math.min(1, 4000/Math.max(bmp.width,bmp.height));
   const c = document.createElement("canvas"); c.width=Math.round(bmp.width*s); c.height=Math.round(bmp.height*s);
@@ -266,6 +270,8 @@ $("photo").addEventListener("change", async e=>{
   $("cornerWrap").hidden=false; $("analyse").disabled=false; $("sizeCard").hidden=false;
   drawCorners(); updateDerived();
 });
+// Forget the current analysis (new photo or moved corners), including one still running.
+function clearResult(){ state.job++; state.pending=false; setBusy(false); state.rect=state.det=state.result=null; $("resultCard").hidden=true; if($("aiCard")) $("aiCard").hidden=true; }
 async function loadImage(file){
   if (window.createImageBitmap){ try { return await createImageBitmap(file,{imageOrientation:"from-image"}); } catch(_){} }
   return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
@@ -302,7 +308,7 @@ function drawCorners(loupeAt){
   });
   cv.addEventListener("pointermove", e=>{ if(state.drag<0) return; const p=pos(e); const s=state.srcCanvas;
     state.corners[state.drag]=[Math.max(0,Math.min(s.width,p[0])),Math.max(0,Math.min(s.height,p[1]))]; drawCorners(state.corners[state.drag]); });
-  const up=()=>{ if(state.drag>=0){ state.drag=-1; state.manualL=false; $("reDerive").hidden=true; drawCorners(); updateDerived(); } };
+  const up=()=>{ if(state.drag>=0){ state.drag=-1; state.manualL=false; $("reDerive").hidden=true; clearResult(); drawCorners(); updateDerived(); } };
   cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
   window.addEventListener("resize", ()=>{ drawCorners(); if(state.result) drawResult(); });
 })();
@@ -351,6 +357,14 @@ function cameraHeight(Q, cx, cy, f, Lx, Ly){
   const r3=[r1[1]*r2[2]-r1[2]*r2[1], r1[2]*r2[0]-r1[0]*r2[2], r1[0]*r2[1]-r1[1]*r2[0]];
   const nr=n(r3);
   return Math.abs((r3[0]*t[0]+r3[1]*t[1]+r3[2]*t[2])/nr);
+}
+// Position of the camera above the rim plane, in m, in the axes of the rectified image.
+function cameraPos(Q, cx, cy, f, Lx, Ly){
+  const H=homography([[0,0],[Lx,0],[Lx,Ly],[0,Ly]], Q.map(([x,y])=>[x-cx,y-cy]));
+  const col=j=>[H[j]/f, H[3+j]/f, H[6+j]], n=v=>Math.hypot(...v), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const h1=col(0), h2=col(1), t=col(2), l1=n(h1), l2=n(h2), l=(l1+l2)/2;
+  const c={x:-dot(h1,t)/l1/l, y:-dot(h2,t)/l2/l};
+  return Number.isFinite(c.x)&&Number.isFinite(c.y) ? c : null;
 }
 function focalPx(){
   const c=state.srcCanvas, f35=state.focal35||26; // 26 mm = typical phone main camera
@@ -413,7 +427,7 @@ const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 
 // Warp the quad to a top-down rectangle (outW x outH) with bilinear sampling.
 function rectify(src, quad, outW, outH){
-  const sctx=src.getContext("2d"), sd=sctx.getImageData(0,0,src.width,src.height), S=sd.data, sw=src.width, sh=src.height;
+  const S=src.data, sw=src.width, sh=src.height;
   const H = homography([[0,0],[outW,0],[outW,outH],[0,outH]], quad);
   const out=new Uint8ClampedArray(outW*outH*4);
   for(let y=0;y<outH;y++){ for(let x=0;x<outW;x++){
@@ -483,8 +497,11 @@ function boxBlur(a,w,h,r){
   const tmp=new Float32Array(a.length), out=new Float32Array(a.length), d=2*r+1;
   for(let y=0;y<h;y++){ let s=0; const o=y*w; for(let x=-r;x<=r;x++) s+=a[o+Math.min(w-1,Math.max(0,x))];
     for(let x=0;x<w;x++){ tmp[o+x]=s/d; s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]; } }
-  for(let x=0;x<w;x++){ let s=0; for(let y=-r;y<=r;y++) s+=tmp[Math.min(h-1,Math.max(0,y))*w+x];
-    for(let y=0;y<h;y++){ out[y*w+x]=s/d; s+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]; } }
+  // vertical pass row by row (one running sum per column): much kinder to the cache
+  const S=new Float64Array(w);
+  for(let y=-r;y<=r;y++){ const o=Math.min(h-1,Math.max(0,y))*w; for(let x=0;x<w;x++) S[x]+=tmp[o+x]; }
+  for(let y=0;y<h;y++){ const o=y*w, p=Math.min(h-1,y+r+1)*w, m=Math.max(0,y-r)*w;
+    for(let x=0;x<w;x++){ out[o+x]=S[x]/d; S[x]+=tmp[p+x]-tmp[m+x]; } }
   return out;
 }
 function localMean(a,w,h,r){
@@ -506,31 +523,100 @@ function chamfer(fg,w,h){
   for(let i=0;i<d.length;i++) d[i]/=3;
   return d;
 }
+// Sliding maximum (van Herk): cost does not depend on the radius.
 function maxFilter(a,w,h,r){
-  const tmp=new Float32Array(a.length), out=new Float32Array(a.length);
-  for(let y=0;y<h;y++){ const o=y*w; for(let x=0;x<w;x++){ let m=0; const x0=Math.max(0,x-r),x1=Math.min(w-1,x+r); for(let k=x0;k<=x1;k++) if(a[o+k]>m) m=a[o+k]; tmp[o+x]=m; } }
-  for(let x=0;x<w;x++) for(let y=0;y<h;y++){ let m=0; const y0=Math.max(0,y-r),y1=Math.min(h-1,y+r); for(let k=y0;k<=y1;k++){ const v=tmp[k*w+x]; if(v>m) m=v; } out[y*w+x]=m; }
+  const k=2*r+1, n=w+2*r, m=h+2*r, tmp=new Float32Array(w*h), out=new Float32Array(w*h);
+  const g=new Float32Array(n), b=new Float32Array(n);
+  for(let y=0;y<h;y++){ const o=y*w;
+    for(let i=0;i<n;i++){ const v=i<r||i>=w+r?0:a[o+i-r]; g[i]=i%k?Math.max(g[i-1],v):v; }
+    for(let i=n-1;i>=0;i--){ const v=i<r||i>=w+r?0:a[o+i-r]; b[i]=(i===n-1||(i+1)%k===0)?v:Math.max(b[i+1],v); }
+    for(let x=0;x<w;x++) tmp[o+x]=Math.max(b[x],g[x+2*r]); }
+  const G=new Float32Array(m*w), B=new Float32Array(w);
+  for(let i=0;i<m;i++){ const inside=i>=r&&i<h+r, s=(i-r)*w, o=i*w;
+    for(let x=0;x<w;x++){ const v=inside?tmp[s+x]:0; G[o+x]=i%k?Math.max(G[o-w+x],v):v; } }
+  for(let i=m-1;i>=0;i--){ const inside=i>=r&&i<h+r, s=(i-r)*w, start=(i===m-1||(i+1)%k===0), e=(i+2*r)*w;
+    for(let x=0;x<w;x++){ const v=inside?tmp[s+x]:0; B[x]=start?v:Math.max(B[x],v); }
+    if(i<h) for(let x=0;x<w;x++) out[i*w+x]=Math.max(B[x],G[e+x]); }
   return out;
 }
+// Middle of the image (half the width and height): enough to find the typical tuber size.
+function centreCrop(R){
+  const w=Math.round(R.w*.5), h=Math.round(R.h*.5), x0=(R.w-w)>>1, y0=(R.h-h)>>1, d=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++) d.set(R.data.subarray(((y+y0)*R.w+x0)*4,((y+y0)*R.w+x0+w)*4),y*w*4);
+  return {data:d,w,h};
+}
+// Detection, optionally after tuning the expected radius to the tubers found in the middle of the box.
+function detectAuto(rect, par, autoTune){
+  if (autoTune){
+    const crop=centreCrop(rect);
+    for(let it=0;it<4;it++){
+      const wids=detectTubers(crop,par).blobs.filter(b=>!b.edge && b.fill>0.65).map(b=>b.wid).sort((a,b)=>a-b);
+      if (wids.length<10) break;
+      const newR=wids[Math.floor(wids.length*0.6)]/2;
+      if (Math.abs(newR-par.rExpPx)/par.rExpPx<=0.06) break;
+      par={...par,rExpPx:newR};
+    }
+  }
+  return {...detectTubers(rect,par), rExpPx:par.rExpPx};
+}
+// One job for the worker. `store` keeps the rectified image between jobs, for the sliders.
+function handleJob(m, store){
+  if (m.src) store.rect=rectify(m.src, m.quad, m.outW, m.outH);
+  const det=detectAuto(store.rect, m.par, m.autoTune);
+  return {id:m.id, det, rect:m.src?store.rect:null};
+}
+
+/* ------------------------------ background worker ------------------------------ */
+// The heavy functions above run in a worker so the page stays responsive. If the browser
+// refuses a worker for a local file, the same code runs on the page itself.
+const runJob=(()=>{
+  const fns=[homography,solve,rectify,detectTubers,boxBlur,localMean,chamfer,maxFilter,centreCrop,detectAuto,handleJob];
+  const local={}, waiting=new Map(); let worker=null, seq=0;
+  const direct=m=>new Promise((res,rej)=>setTimeout(()=>{ try{ res(handleJob(m,local)); }catch(e){ rej(e); } },30));
+  try{
+    const code='"use strict";'+fns.map(String).join("\n")+
+      ';const store={};onmessage=e=>{ try{ postMessage(handleJob(e.data,store)); }catch(err){ postMessage({id:e.data.id,error:err.message}); } };';
+    worker=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
+    worker.onmessage=e=>{ const w=waiting.get(e.data.id); waiting.delete(e.data.id); if(!w) return; if(e.data.error) w.rej(new Error(e.data.error)); else w.res(e.data); };
+    // the worker could not start: redo what was waiting on the page
+    worker.onerror=()=>{ worker=null; if(!local.rect) local.rect=state.rect; for(const w of waiting.values()) direct(w.m).then(w.res,w.rej); waiting.clear(); };
+  }catch(_){ worker=null; }
+  return m=>{ m.id=++seq; if(!worker) return direct(m); return new Promise((res,rej)=>{ waiting.set(m.id,{m,res,rej}); worker.postMessage(m); }); };
+})();
 
 /* ------------------------------ estimates ------------------------------ */
+// Seen at an angle, a tuber is stretched away from the camera by its own height. With (tx,ty) the
+// horizontal/vertical slope of the line of sight and T the thickness, the outline seen is
+// S = V + T^2 t t'. Remove that part again. SEEN < 1 because neighbours in front hide some of it;
+// the value was fitted on simulated photos (0.6), not yet on real ones.
+const SEEN=0.6;
+function uprightSize(L0, W0, ang, tw, tx, ty){
+  const c=Math.cos(ang), q=Math.sin(ang), L2=L0*L0, W2=W0*W0;
+  const a=L2*c*c+W2*q*q, d=L2*q*q+W2*c*c, e=(L2-W2)*c*q; let L=L0, W=W0;
+  for(let i=0;i<8;i++){ const k=SEEN*(tw*W)**2, A=a-k*tx*tx, D=d-k*ty*ty, E=e-k*tx*ty, m=(A+D)/2, r=Math.sqrt(((A-D)/2)**2+E*E);
+    L=Math.sqrt(Math.max(W2*0.15,m+r)); W=(W+Math.sqrt(Math.max(W2*0.15,m-r)))/2; }
+  return {L, W, tilt:Math.hypot(tx,ty)};
+}
 // Turn blobs (px) into tubers (mm, g) and load totals.
-function estimate(blobs, s, pxPerCm, rectAreaM2){
+function estimate(blobs, s, pxPerCm, rectAreaM2, cam){
   // depth of the pile surface below the rim: photo scale is set at the rim, so
   // anything lower looks smaller. Correct with the camera height above the rim.
   const depth = s.fill<1 ? s.H*(1-s.fill) : -s.kop*0.5; // m, negative = above rim (heap)
   const par = Math.max(0.5,(s.camH+depth)/s.camH)*s.corr;
   const tubers = blobs.map(b=>{
-    const L=b.len/pxPerCm*10*par, W=b.wid/pxPerCm*10*par, T=W*s.tw;
+    const u=uprightSize(b.len/pxPerCm*10*par, b.wid/pxPerCm*10*par, b.ang, s.tw,
+      cam?(b.x/pxPerCm/100-cam.x)/s.camH:0, cam?(b.y/pxPerCm/100-cam.y)/s.camH:0);
+    const L=u.L, W=u.W, T=W*s.tw;
     const maat=Math.sqrt((W*W+T*T)/2);
     const g=s.rho*Math.PI/6*(L/10)*(W/10)*(T/10);
-    return {...b, Lmm:L, Wmm:W, Tmm:T, maat, g};
+    return {...b, tilt:u.tilt, Lmm:L, Wmm:W, Tmm:T, maat, g};
   });
-  // partly hidden tubers look too small: use the larger, well-filled ones for the mean
-  const good = tubers.filter(t=>!t.edge && t.fill>0.65);
+  // measure on well-visible tubers, preferably where the camera looked down steeply
+  let good = tubers.filter(t=>!t.edge && t.fill>0.65);
+  const steep = good.filter(t=>t.tilt<0.7);
+  good = steep.length>=150 ? steep : good.slice().sort((a,b)=>a.tilt-b.tilt).slice(0,Math.max(150,Math.floor(good.length*0.25)));
   const pool = (good.length>=10?good:tubers).slice().sort((a,b)=>a.g-b.g);
-  const trimmed = pool.slice(Math.floor(pool.length*0.25));
-  const meanG = trimmed.reduce((s,t)=>s+t.g,0)/Math.max(1,trimmed.length);
+  const meanG = pool.reduce((s,t)=>s+t.g,0)/Math.max(1,pool.length);
   const med = arr => { const a=arr.slice().sort((x,y)=>x-y); return a.length? a[Math.floor(a.length/2)]:NaN; };
   // load volume: flat part + heap (kop) approximated as a ridge with 40% of the box
   const vFlat = s.V * Math.min(1,s.fill);
@@ -546,11 +632,34 @@ function estimate(blobs, s, pxPerCm, rectAreaM2){
 }
 
 /* ------------------------------ pipeline + UI ------------------------------ */
-$("analyse").addEventListener("click", ()=>{ $("busy").classList.add("on"); $("analyse").disabled=true; setTimeout(()=>{ try{ runAnalysis(); } catch(e){ alert(e.message); console.error(e);} finally{ $("busy").classList.remove("on"); $("analyse").disabled=false; } },30); });
-["sens","sep"].forEach(id=>$(id).addEventListener("input", ()=>{ updateSliderLabels(); clearTimeout(state.t); state.t=setTimeout(()=>{ if(state.rect){ detect(false); recompute(); } },120); }));
+$("analyse").addEventListener("click", ()=>runAnalysis(true));
+function setBusy(on){ $("busy").classList.toggle("on",on); $("analyse").disabled=on||!state.srcCanvas; }
+["sens","sep"].forEach(id=>$(id).addEventListener("input", ()=>{ updateSliderLabels(); clearTimeout(state.t); state.t=setTimeout(()=>{ if(state.pending) runAnalysis(); else if(state.rect) redetect(); },120); }));
 function updateSliderLabels(){ $("sensO").textContent=$("sens").value; $("sepO").textContent=(+$("sep").value/100).toFixed(2); }
 
-function runAnalysis(){
+async function runAnalysis(scroll){
+  const job=++state.job; // a newer job, photo or corner move makes this one void
+  state.pending=true; setBusy(true);
+  try{
+    const r=prepare(), out=await runJob(r.msg);
+    if (job!==state.job) return;
+    Object.assign(state, r.next, {rect:out.rect, det:out.det, rExpPx:out.det.rExpPx});
+    recompute();
+    $("resultCard").hidden=false; if($("aiCard")) $("aiCard").hidden=false;
+    if (scroll) $("resultCard").scrollIntoView({behavior:"smooth"});
+  }catch(e){ if(job===state.job) alert(e.message); console.error(e); }
+  finally{ if(job===state.job){ state.pending=false; setBusy(false); } }
+}
+// Only the detection again, on the image already rectified (sliders).
+async function redetect(){
+  const job=++state.job; setBusy(true);
+  try{ const out=await runJob({par:detectParams(state.rExpPx,state.ppc), autoTune:false}); if(job!==state.job) return; state.det=out.det; recompute(); }
+  catch(e){ console.error(e); }
+  finally{ if(job===state.job) setBusy(false); }
+}
+const detectParams=(rExpPx,ppc)=>({ rExpPx, sens:+$("sens").value/100, sep:+$("sep").value/100, marginPx:3*ppc });
+// Scale, output size and source pixels for one analysis.
+function prepare(){
   const s=settings();
   if(!(s.L>0&&s.W>0)) throw new Error("Vul lengte en breedte van de bak in.");
   const Q=orderCorners(state.corners);
@@ -560,33 +669,24 @@ function runAnalysis(){
   const longIsX = Number.isFinite(asp) ? asp>=1 : e01>=e12;
   const pxPerCmSrc = Math.max(e01,e12)/(s.L*100);
   const expRadiusCm = s.expMm/20;
-  // aim for ~13 px radius per tuber, but never upsample more than 1.3x the source
-  let ppc = Math.min(13/expRadiusCm, pxPerCmSrc*1.3);
+  // aim for ~9 px radius per tuber (as accurate as 13 px in tests, half the work), never upsample more than 1.3x
+  let ppc = Math.min(9/expRadiusCm, pxPerCmSrc*1.3);
   ppc = Math.max(ppc, 1);
   const maxPx = 5e6; // keep phones happy
   if (s.L*s.W*1e4*ppc*ppc > maxPx) ppc = Math.sqrt(maxPx/(s.L*s.W*1e4));
   const outW = Math.round((longIsX?s.L:s.W)*100*ppc), outH=Math.round((longIsX?s.W:s.L)*100*ppc);
-  state.rect = rectify(state.srcCanvas, Q, outW, outH);
-  state.ppc = ppc; state.pxPerCmSrc=pxPerCmSrc; state.areaM2=s.L*s.W; state.rExpPx = expRadiusCm*ppc;
-  detect($("autoSize").checked);
-  recompute();
-  $("resultCard").hidden=false; if($("aiCard")) $("aiCard").hidden=false;
-  $("resultCard").scrollIntoView({behavior:"smooth"});
-}
-function detect(autoTune){
-  const s=settings();
-  const par = { rExpPx: state.rExpPx, sens:+$("sens").value/100, sep:+$("sep").value/100, marginPx: 3*state.ppc };
-  let r = detectTubers(state.rect, par);
-  if (autoTune && r.blobs.length>=15){
-    const wids=r.blobs.filter(b=>!b.edge && b.fill>0.65).map(b=>b.wid).sort((a,b)=>a-b);
-    if (wids.length>=10){ const medW=wids[Math.floor(wids.length*0.6)]; const newR=medW/2;
-      if (Math.abs(newR-state.rExpPx)/state.rExpPx>0.15){ state.rExpPx=newR; par.rExpPx=newR; r=detectTubers(state.rect, par); } }
-  }
-  state.det = r;
+  const c=state.srcCanvas, cam=cameraPos(Q, c.width/2, c.height/2, focalPx(), longIsX?s.L:s.W, longIsX?s.W:s.L);
+  // only the part of the photo around the box
+  const xs=Q.map(p=>p[0]), ys=Q.map(p=>p[1]), x0=Math.max(0,Math.floor(Math.min(...xs))-2), y0=Math.max(0,Math.floor(Math.min(...ys))-2);
+  const x1=Math.min(c.width,Math.ceil(Math.max(...xs))+2), y1=Math.min(c.height,Math.ceil(Math.max(...ys))+2);
+  const src=c.getContext("2d").getImageData(x0,y0,Math.max(2,x1-x0),Math.max(2,y1-y0));
+  return { msg:{ src:{data:src.data,width:src.width,height:src.height}, quad:Q.map(([x,y])=>[x-x0,y-y0]), outW, outH,
+                 par:detectParams(expRadiusCm*ppc,ppc), autoTune:$("autoSize").checked },
+           next:{ ppc, pxPerCmSrc, areaM2:s.L*s.W, cam } };
 }
 function recompute(){
   const s=settings();
-  state.result = estimate(state.det.blobs, s, state.ppc, state.areaM2);
+  state.result = estimate(state.det.blobs, s, state.ppc, state.areaM2, state.cam);
   drawResult(); renderTables(s);
 }
 function colorFor(m){ return (SIZE_CLASSES.find(c=>m>=c.lo&&m<c.hi)||SIZE_CLASSES[0]).c; }
@@ -621,7 +721,7 @@ function renderTables(s){
   $("howto").innerHTML = `
    <b>1. Schaal.</b> De vier hoekpunten van de bovenrand worden rechtgetrokken naar een bovenaanzicht van ${fmt(s.L,2)} × ${fmt(s.W,2)} m (${fmt(state.ppc,1)} px/cm; foto heeft ${fmt(state.pxPerCmSrc,1)} px/cm).<br>
    <b>2. Knollen.</b> Lichte knoltoppen worden gescheiden van de donkere schaduwen ertussen; elke knol krijgt een ellips. Van de ${r.visible} zichtbare knollen worden ${r.poolN} goed zichtbare gebruikt voor maat en gewicht.<br>
-   <b>3. Knolgewicht.</b> Ellipsoïde: π/6 × lengte × breedte × dikte × ${s.rho} g/cm³, met dikte = ${s.tw} × breedte. Gemiddeld ${fmt(r.meanG,0)} g (kleinste 15% weggelaten omdat die vaak half bedekt zijn).<br>
+   <b>3. Knolgewicht.</b> Ellipsoïde: π/6 × lengte × breedte × dikte × ${s.rho} g/cm³, met dikte = ${s.tw} × breedte. Gemiddeld ${fmt(r.meanG,0)} g als gemiddelde van de goed zichtbare knollen, gecorrigeerd voor de kijkhoek van de camera.<br>
    <b>4. Vracht.</b> ${fmt(s.V,1)} m³ × ${fmt(s.fill*100,0)}% vulgraad${s.kop>0&&s.fill>=1?` + kop ${fmt(s.kop*100,0)} cm (≈ ${fmt(s.L*s.W*s.kop*0.4,1)} m³)`:""} = ${fmt(r.vol,1)} m³ × ${fmt(s.bulk)} kg/m³ = ${fmt(r.mass/1000,1)} t.<br>
    ${s.weighed>0?`<b>Weegbon:</b> gewicht ${fmt(s.weighed)} kg gebruikt in plaats van de volumeschatting.<br>`:""}
    <b>5. Aantal.</b> ${fmt(r.mass,0)} kg / ${fmt(r.meanG,0)} g = ${fmt(r.count,0)} knollen.<br>
@@ -636,7 +736,7 @@ $("dlCsv").addEventListener("click", ()=>{
   r.tubers.forEach((t,i)=>rows.push([i+1,(t.x/state.ppc).toFixed(1),(t.y/state.ppc).toFixed(1),t.Lmm.toFixed(1),t.Wmm.toFixed(1),t.Tmm.toFixed(1),t.maat.toFixed(1),t.g.toFixed(0),t.edge?1:0,t.fill.toFixed(2)]));
   download("knollen.csv", new Blob([rows.map(r=>r.join(";")).join("\n")],{type:"text/csv"}));
 });
-$("reDerive").addEventListener("click", e=>{ e.preventDefault(); state.manualL=false; $("reDerive").hidden=true; updateDerived(); if(state.result) recompute(); });
+$("reDerive").addEventListener("click", e=>{ e.preventDefault(); state.manualL=false; $("reDerive").hidden=true; updateDerived(); if(state.result) runAnalysis(); });
 $("helpBtn").addEventListener("click", ()=>$("help").showModal());
 $("helpClose").addEventListener("click", ()=>$("help").close());
 $("help").addEventListener("click", e=>{ if(e.target===$("help")) $("help").close(); });
