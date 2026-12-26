@@ -55,17 +55,36 @@
   dialog::backdrop{background:rgba(0,0,0,.45)}
   dialog ul{padding-left:18px}
   dialog a{color:var(--accent)}
+  [hidden]{display:none!important}
+  .tabs{display:flex;gap:4px;max-width:900px;margin:0 auto;padding:10px 12px 0}
+  .tabs button{flex:1;background:#e9e0cf;color:var(--ink);padding:12px 8px}
+  .tabs button[aria-selected=true]{background:var(--accent);color:#fff}
+  #fryOut .tabs{padding:0;margin:0 0 12px;max-width:none}
+  .file:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+  #fryCanvas{width:100%;cursor:pointer}
+  .frySw{border:1px solid rgba(0,0,0,.25)}
+  #fryStrip{display:flex;height:44px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  #fryStrip i{flex:1}
+  #fryStripLab{display:flex;font-size:12px;color:var(--muted);text-align:center;margin-top:3px}
+  #fryStripLab span{border-left:1px solid var(--muted);min-width:0}
+  #fryStripLab span:first-child{border-left:0}
+  #fryBoard{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 2px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 6px}
+  .fryItem{background:none;color:var(--ink);padding:2px;min-width:30px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;border-radius:6px}
+  .fryItem canvas,#fryDlgPic canvas{background:none;border-radius:0;touch-action:auto}
+  .fryItem.off{opacity:.35}
+  #fryDlgBody{display:flex;gap:18px;align-items:center}
   pre{white-space:pre-wrap;font-size:12px;background:#f3efe6;padding:8px;border-radius:6px}
 </style>
 </head>
 <body>
 <header style="position:relative">
   <button id="helpBtn" aria-label="Uitleg en bronnen" style="position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));width:34px;height:34px;padding:0;border-radius:50%;background:rgba(255,255,255,.15);font-size:17px">?</button>
-  <h1>Aardappeltrailer scanner</h1>
-  <p>Foto van een open kipper → aantal knollen, maatverdeling en gewicht (schatting)</p>
+  <h1 id="title">Aardappeltrailer scanner</h1>
+  <p id="subtitle">Foto van een open kipper → aantal knollen, maatverdeling en gewicht (schatting)</p>
 </header>
 <dialog id="help">
   <h3 style="margin-top:0">Waar is dit op gebaseerd?</h3>
+  <div id="helpTrailer">
   <p><b>Maten van de bak.</b> Uit de vorm van de vier hoeken haalt de app de echte lengte/breedte-verhouding en de camerahoogte. Dat is een standaardmethode voor rechthoeken in perspectief (Zhang &amp; He, <i>Whiteboard scanning and image enhancement</i>, 2007). Daarvoor is de brandpuntsafstand nodig. Die komt uit de foto, en anders wordt 26 mm aangenomen. De absolute maat komt uit een aangenomen binnenbreedte van 2,26 m.</p>
   <p><b>Standaardmaten kippers</b> (binnenmaten, fabrieksopgave):</p>
   <ul>
@@ -82,9 +101,25 @@
   </ul>
   <p><b>Sorteermaat.</b> Dit is de benadering van de vierkante maas, √((breedte² + dikte²)/2), met dikte = 0,8 × breedte.</p>
   <p class="hint">Alle uitkomsten zijn schattingen. Controleer ze af en toe met een weegbon en een handvol nagemeten knollen.</p>
+  </div>
+  <div id="helpFry" hidden>
+    <p><b>Kleurklassen.</b> De klassen 000 (heel licht) tot en met 4 (heel donker) zijn die van de <a href="https://www.pantone.com/munsell-usda-frozen-french-fry-standard-5-pack" target="_blank" rel="noopener">USDA/Munsell-kleurkaart voor friet</a>. Van die kaart zijn geen officiële meetwaarden gevonden. De kleurwaarden in de app zijn daarom een schatting; klasse 0 volgt gemeten lichtgouden frieten uit <a href="https://www.mdpi.com/2304-8158/13/5/652" target="_blank" rel="noopener">Foods 2024, 13(5), 652</a>. Heb je de echte kaart, stel de app dan bij met ‘Kleurklasse bijstellen’.</p>
+    <p><b>Frietindex.</b> Dit is de berekening uit de <a href="https://lv.vlaanderen.be/sites/default/files/attachments/vaststellingsmethodes_onderzoekscriteria_rassenlijst_aardappelen_2022.pdf" target="_blank" rel="noopener">Vlaamse rassenproeven</a>: klasse 000 telt als 0, 00 als 1, 0 als 2, 1 als 3, 2 als 4, 3 als 5 en 4 als 6. De index is het gemiddelde.</p>
+    <ul><li>tot 2,5: uitstekend</li><li>2,5–3,0: goed</li><li>3,0–3,5: gemiddeld</li><li>3,5–4,0: matig</li><li>boven 4,0: slecht</li></ul>
+    <p>Die proef gebruikt 20 frieten van 10 × 10 mm, elk uit een andere knol, 3 minuten gebakken op 180 °C en binnen 2 minuten beoordeeld onder licht van 5000 K.</p>
+    <p><b>Gemengde kleur.</b> Is een stuk van ongeveer 0,5 cm of meer duidelijk donkerder, dan krijgt de friet één klasse hoger dan het lichte deel. Een bruine punt wordt apart geteld en telt niet mee in de klasse. De app rekent met een frietdikte van 1 cm.</p>
+    <p><b>Licht.</b> Het witte papier is de referentie: daarmee haalt de app de kleur van de lamp en ongelijk licht uit de foto. Zonder wit papier is de klasse niet betrouwbaar.</p>
+    <p><b>Frieten herkennen.</b> Dit gebeurt met klassieke beeldbewerking op je toestel, zonder AI-model of internet. Frieten die elkaar raken of kruisen worden zo goed mogelijk gesplitst.</p>
+    <p class="hint">Getest op nagemaakte foto's, nog niet op echte. De uitkomst is een schatting en vervangt geen kleurmeter.</p>
+  </div>
   <div class="row"><button id="helpClose">Sluiten</button></div>
 </dialog>
+<div class="tabs" role="tablist" aria-label="Onderdeel">
+  <button id="tabBtnTrailer" role="tab" aria-controls="tabTrailer" aria-selected="true">Trailer</button>
+  <button id="tabBtnFry" role="tab" aria-controls="tabFry" aria-selected="false">Frietkleur</button>
+</div>
 <main>
+<div id="tabTrailer" role="tabpanel" aria-labelledby="tabBtnTrailer">
 
 <!-- STAP 1: FOTO -->
 <section class="card">
@@ -176,6 +211,59 @@
   <div id="aiOut"></div>
 </section>
 </template>
+</div>
+
+<!-- FRIETKLEUR -->
+<div id="tabFry" role="tabpanel" aria-labelledby="tabBtnFry" hidden>
+<section class="card">
+  <h2>Foto van de bakproef</h2>
+  <div class="row">
+    <label class="file">📷 Foto maken<input id="fryCam" type="file" accept="image/*" capture="environment"></label>
+    <label class="file" style="background:#efe7d8;color:var(--ink)">Foto kiezen<input id="fryFile" type="file" accept="image/*"></label>
+    <span id="fryBusy" class="busy">Bezig met rekenen…</span>
+  </div>
+  <p class="hint">Leg de frieten los van elkaar op <b>wit papier</b> en fotografeer recht van boven, zonder flits en zonder schaduw van je telefoon. Zorg dat het papier zo veel mogelijk van de foto vult.</p>
+  <p class="hint" id="fryMsg" role="status"></p>
+</section>
+<div id="fryOut" hidden>
+  <div class="tabs" role="tablist" aria-label="Weergave">
+    <button id="fryBtnPhoto" role="tab" aria-controls="fryPhoto" aria-selected="true">Per friet</button>
+    <button id="fryBtnSorted" role="tab" aria-controls="fryByColour" aria-selected="false">Op kleur</button>
+  </div>
+  <section class="card" id="fryPhoto" role="tabpanel" aria-labelledby="fryBtnPhoto">
+    <p id="fryPhotoSum" style="margin:0 0 8px"></p>
+    <canvas id="fryCanvas" style="touch-action:auto"></canvas>
+    <p class="hint">De foto is gecorrigeerd voor het licht. Het label is de kleurklasse, van 000 (licht) tot 4 (donker). Tik op een friet voor details of om hem niet mee te tellen.</p>
+    <details>
+      <summary>Bijstellen</summary>
+      <div class="slider" style="margin-top:8px"><label for="fryCorr">Kleurklasse bijstellen</label><output id="fryCorrO"></output><input id="fryCorr" type="range" min="-20" max="20" step="1" value="0" style="grid-column:1/3"></div>
+      <p class="hint">Vergelijk een paar frieten met de echte kleurkaart. Vindt de app ze te licht, schuif dan naar rechts. De instelling blijft bewaard.</p>
+      <div class="slider"><label for="fryCut">Drempel friet of papier</label><output id="fryCutO"></output><input id="fryCut" type="range" min="8" max="30" step="1" value="15" style="grid-column:1/3"></div>
+      <p class="hint">Mist de app bleke frieten, zet de drempel lager. Ziet hij papier als friet, zet hem hoger.</p>
+      <div class="row"><button class="secondary" id="fryWhite">Wit aanwijzen</button><button class="secondary" id="fryWhiteAuto" hidden>↺ Wit automatisch</button></div>
+    </details>
+  </section>
+  <section class="card" id="fryByColour" role="tabpanel" aria-labelledby="fryBtnSorted" hidden>
+    <p id="frySortedEmpty" hidden style="margin:0">Er zijn geen frieten om te sorteren.</p>
+    <div id="frySorted">
+      <p id="frySum" style="margin:0 0 8px"></p>
+      <div class="kpis" id="fryKpis"></div>
+      <h3 style="font-size:15px;margin:16px 0 6px">Kleurverloop van de partij</h3>
+      <div id="fryStrip" role="img" aria-label="Kleur van alle frieten van licht naar donker"></div>
+      <div id="fryStripLab"></div>
+      <h3 style="font-size:15px;margin:16px 0 6px">Frieten van licht naar donker</h3>
+      <div id="fryBoard"></div>
+      <h3 style="font-size:15px;margin:16px 0 6px">Verdeling over de klassen</h3>
+      <table id="fryTable"></table>
+      <div class="row"><button class="secondary" id="fryCsv">Download frieten (CSV)</button><button class="secondary" id="fryPng">Download overzicht (PNG)</button></div>
+    </div>
+  </section>
+</div>
+<dialog id="fryDlg" aria-label="Details van de friet">
+  <div id="fryDlgBody"><div id="fryDlgPic"></div><div id="fryDlgTxt"></div></div>
+  <div class="row"><button id="fryDlgClose">Sluiten</button><button class="secondary" id="fryDlgOff"></button></div>
+</dialog>
+</div>
 
 <p class="hint" style="text-align:center;margin:18px 0 30px">Alle beeldverwerking gebeurt op dit toestel. Resultaten zijn schattingen; weeg ter controle af en toe een vracht.</p>
 </main>
@@ -809,7 +897,400 @@ async function askHaiku(){
 }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
+/* ==================================================================
+   Frietkleur: colour of the individual fries of a test batch.
+   fryAnalyse() and the fry* helpers below it run in the background worker.
+================================================================== */
+// Colour path from the lightest class (000) to the darkest (4), in CIELAB. The official USDA/Munsell card has
+// no published Lab values, so these are estimates: class 0 follows the measured light golden fries in
+// Foods 2024, 13(5), 652 (L* 65-68, a* about 3). The user can shift the scale to match a real card.
+const FRY_PATH=[[80,-2,22],[74,0,30],[68,3,36],[62,7,39],[55,11,39],[46,14,33],[35,13,22]];
+// Position on that path: 0 = class 000 ... 6 = class 4. Yellowness (b*) says least about browning, so it counts half.
+function fryScore(L,a,b){
+  let best=1e9, t=0;
+  for(let i=0;i<FRY_PATH.length-1;i++){
+    const p=FRY_PATH[i], q=FRY_PATH[i+1], d=[q[0]-p[0],q[1]-p[1],(q[2]-p[2])/2], e=[L-p[0],a-p[1],(b-p[2])/2];
+    const s=Math.max(0,Math.min(1,(d[0]*e[0]+d[1]*e[1]+d[2]*e[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])));
+    const m=(e[0]-s*d[0])**2+(e[1]-s*d[1])**2+(e[2]-s*d[2])**2;
+    if(m<best){ best=m; t=i+s; }
+  }
+  return t;
+}
+function fryLab(r,g,b){ // linear sRGB -> CIELAB (D65)
+  const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((0.4124*r+0.3576*g+0.1805*b)/0.9505), y=f(0.2126*r+0.7152*g+0.0722*b), z=f((0.0193*r+0.1192*g+0.9505*b)/1.089);
+  return [116*y-16,500*(x-y),200*(y-z)];
+}
+const fryLin=v=>(v/=255)<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
+const fryMedian=a=>{ if(!a.length) return NaN; const s=Float32Array.from(a).sort(); return s[s.length>>1]; };
+
+// The white paper under the fries is the reference for light colour and brightness. Its shade is fitted as a
+// smooth surface (quadratic, in log space), so uneven light over the paper is taken out as well.
+function fryWhite(d,w,h){
+  const T=Math.max(12,Math.round(Math.max(w,h)/60)), tiles=[];
+  let clipped=0, bright=0;
+  for(let y=0;y+T<=h;y+=T) for(let x=0;x+T<=w;x+=T){
+    const px=[]; for(let j=0;j<T;j+=2) for(let i=0;i<T;i+=2) px.push(((y+j)*w+x+i)*4);
+    px.sort((p,q)=>d[q+2]-d[p+2]); const n=Math.max(4,px.length>>2), s=[0,0,0]; let c=0;
+    for(let k=0;k<n;k++){ for(let m=0;m<3;m++) s[m]+=fryLin(d[px[k]+m])/n; if(Math.min(d[px[k]],d[px[k]+1])>=253) c++; }
+    tiles.push({u:(x+T/2)/w-0.5, v:(y+T/2)/h-0.5, s, clip:c>n/2});
+  }
+  const B=tiles.map(t=>t.s[2]).sort((a,b)=>a-b), ref=B[Math.floor(B.length*0.9)]||0;
+  const basis=t=>[1,t.u,t.v,t.u*t.u,t.u*t.v,t.v*t.v];
+  let inl=tiles.filter(t=>t.s[2]>0.55*ref), co=null;
+  const at=(t,m)=>{ const b=basis(t); let s=0; for(let i=0;i<6;i++) s+=b[i]*co[m][i]; return Math.exp(s); };
+  for(let it=0;it<8&&inl.length>=20;it++){
+    co=[0,1,2].map(m=>{ const A=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i===j?1e-3*inl.length:0)), y=new Array(6).fill(0);
+      A[0][0]=0;
+      for(const t of inl){ const b=basis(t), v=Math.log(Math.max(1e-4,t.s[m])); for(let i=0;i<6;i++){ y[i]+=b[i]*v; for(let j=0;j<6;j++) A[i][j]+=b[i]*b[j]; } }
+      return solve(A,y); });
+    const next=tiles.filter(t=>{ const r=t.s[2]/at(t,2), g=t.s[1]/at(t,1); return r>0.88&&r<1.2&&g>0.88&&g<1.2; });
+    if(next.length<20) break;
+    inl=next;
+  }
+  if(!co) return {ok:false};
+  const mid=[0,1,2].map(m=>fryMedian(inl.map(t=>t.s[m]))), share=inl.length/tiles.length;
+  for(const t of inl){ if(t.clip) clipped++; bright+=t.s[1]/inl.length; }
+  // white means: enough of it, bright, and no strong colour of its own (warm lamplight is still fine)
+  const ok=share>0.12 && mid[1]>0.12 && Math.max(...mid)/Math.max(1e-4,Math.min(...mid))<2.6;
+  return {ok, co, share, clip:clipped/inl.length, bright};
+}
+
+function fryAnalyse(img, opt){
+  const w=img.w, h=img.h, d=img.data, N=w*h, lut=Float32Array.from({length:256},(_,i)=>fryLin(i));
+  /* 1. colour, corrected with the white reference */
+  const wh=opt.white?{ok:true,tapped:true,clip:0,bright:opt.white[1]}:fryWhite(d,w,h), PAPER=0.876; // white paper, L* 95
+  const L=new Float32Array(N), a=new Float32Array(N), b=new Float32Array(N), out=new Uint8ClampedArray(N*4);
+  const enc=Uint8ClampedArray.from({length:4097},(_,i)=>{ const v=i/4096; return 255*(v<=0.0031308?12.92*v:1.055*v**(1/2.4)-0.055)+0.5; });
+  const lf=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116, g=[1,1,1];
+  for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i++){
+    if(opt.white){ if(!i) for(let m=0;m<3;m++) g[m]=PAPER/opt.white[m]; }
+    else if(wh.ok && x%8===0){ // the surface is smooth: one value per 8 px is plenty
+      const u=(x+4)/w-0.5, v=y/h-0.5;
+      for(let m=0;m<3;m++){ const c=wh.co[m]; g[m]=PAPER*Math.exp(-(c[0]+c[1]*u+c[2]*v+c[3]*u*u+c[4]*u*v+c[5]*v*v)); }
+    }
+    const r=lut[d[i*4]]*g[0], G=lut[d[i*4+1]]*g[1], B=lut[d[i*4+2]]*g[2];
+    const X=lf((0.4124*r+0.3576*G+0.1805*B)/0.9505), Y=lf(0.2126*r+0.7152*G+0.0722*B), Z=lf((0.0193*r+0.1192*G+0.9505*B)/1.089);
+    L[i]=116*Y-16; a[i]=500*(X-Y); b[i]=200*(Y-Z);
+    out[i*4]=enc[Math.min(4096,r*4096|0)]; out[i*4+1]=enc[Math.min(4096,G*4096|0)]; out[i*4+2]=enc[Math.min(4096,B*4096|0)]; out[i*4+3]=255;
+  }
+  /* 2. fries against the background */
+  const fg=new Uint8Array(N);
+  const cut=opt.cut||15;
+  if(wh.ok&&!opt.white) for(let i=0;i<N;i++) fg[i]=(b[i]>0&&Math.hypot(a[i],b[i])>cut)||L[i]<30?1:0;
+  else { // other surface: yellow/brown and clearly different from the edge of the photo
+    const e=[[],[],[]], add=i=>{ e[0].push(L[i]); e[1].push(a[i]); e[2].push(b[i]); };
+    for(let x=0;x<w;x+=4){ add(x); add((h-1)*w+x); } for(let y=0;y<h;y+=4){ add(y*w); add(y*w+w-1); }
+    const m=e.map(fryMedian);
+    for(let i=0;i<N;i++) fg[i]=b[i]>cut&&a[i]>-8&&Math.hypot((L[i]-m[0])*0.6,a[i]-m[1],b[i]-m[2])>cut?1:0;
+  }
+  fryClean(fg,w,h);
+  const lab=new Int32Array(N), comps=fryComponents(fg,w,h,lab), dt=chamfer(fg,w,h);
+  /* 3. typical width of a fry, from the middle line of every piece */
+  const ridges=[];
+  for(const c of comps){ const r=[]; for(const i of c.px){ const x=i%w,y=i/w|0; if(x<1||y<1||x>w-2||y>h-2||dt[i]<2.5) continue;
+      const v=dt[i]; if(v>=dt[i-1]&&v>=dt[i+1]&&v>=dt[i-w]&&v>=dt[i+w]&&v>=dt[i-w-1]&&v>=dt[i+w+1]&&v>=dt[i-w+1]&&v>=dt[i+w-1]) r.push(v); }
+    c.ridge=fryMedian(r); c.dmax=0; for(const i of c.px) if(dt[i]>c.dmax) c.dmax=dt[i];
+    if(c.px.length>150&&r.length) ridges.push({v:c.ridge,n:Math.sqrt(c.px.length)}); }
+  ridges.sort((p,q)=>p.v-q.v); let tot=ridges.reduce((s,r)=>s+r.n,0)*0.5, W=0; for(const r of ridges){ tot-=r.n; W=2*r.v; if(tot<=0) break; }
+  const base={w,h,image:out,white:{ok:wh.ok,tapped:!!opt.white,clip:wh.clip||0,bright:wh.bright||0}};
+  if(!(W>5)) return {...base,W:0,fries:[],label:new Int16Array(N)};
+  /* 4. one label per fry; touching or crossing fries are taken apart */
+  const label=new Int16Array(N), shared=new Uint8Array(N); let n=0;
+  for(const c of comps){
+    if(c.px.length<0.9*W*W || c.dmax<0.25*W) continue;
+    const r=fryRect(c.px,w);
+    const straight=r.wid<1.45*W && r.fill>0.72, bent=c.dmax<1.17*c.ridge && c.dmax<0.72*W && r.fill>0.2;
+    if(straight||bent){ n++; for(const i of c.px) label[i]=n; continue; }
+    n=frySplit(c.px,w,h,W,L,label,shared,n);
+  }
+  /* 5. colour of every fry */
+  const groups=Array.from({length:n+1},()=>[]); for(let i=0;i<N;i++) if(label[i]) groups[label[i]].push(i);
+  const own=fryInner(label,w,h), fries=[];
+  for(let k=1;k<=n;k++){ if(groups[k].length<0.7*W*W) continue; const f=fryColour(groups[k],k,w,W,own,shared,L,a,b); if(f) fries.push(f); }
+  return {...base,W,fries,label};
+}
+// Remove specks and hair-thin bridges, fill pinholes: 3x3 majority, twice.
+function fryClean(fg,w,h){
+  for(let it=0;it<2;it++){ const s=fg.slice();
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const i=y*w+x;
+      fg[i]=s[i]+s[i-1]+s[i+1]+s[i-w]+s[i+w]+s[i-w-1]+s[i-w+1]+s[i+w-1]+s[i+w+1]>=5?1:0; } }
+}
+function fryComponents(fg,w,h,lab){
+  const comps=[], st=new Int32Array(w*h);
+  for(let s=0;s<w*h;s++){ if(!fg[s]||lab[s]) continue; let n=0,k=0; st[n++]=s; lab[s]=comps.length+1;
+    while(k<n){ const i=st[k++], x=i%w;
+      if(x>0&&fg[i-1]&&!lab[i-1]){ lab[i-1]=lab[s]; st[n++]=i-1; } if(x<w-1&&fg[i+1]&&!lab[i+1]){ lab[i+1]=lab[s]; st[n++]=i+1; }
+      if(i>=w&&fg[i-w]&&!lab[i-w]){ lab[i-w]=lab[s]; st[n++]=i-w; } if(i+w<w*h&&fg[i+w]&&!lab[i+w]){ lab[i+w]=lab[s]; st[n++]=i+w; } }
+    comps.push({px:st.slice(0,n)}); }
+  return comps;
+}
+// Tightest rectangle around a set of pixels.
+function fryRect(px,w){
+  const st=Math.max(1,px.length/3000|0); let best=null;
+  for(let k=0;k<36;k++){ const t=k*Math.PI/36, c=Math.cos(t), s=Math.sin(t); let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+    for(let j=0;j<px.length;j+=st){ const x=px[j]%w, y=px[j]/w|0, u=x*c+y*s, v=y*c-x*s; if(u<u0)u0=u; if(u>u1)u1=u; if(v<v0)v0=v; if(v>v1)v1=v; }
+    const A=(u1-u0+1)*(v1-v0+1); if(!best||A<best.A) best={A,du:u1-u0+1,dv:v1-v0+1}; }
+  return {len:Math.max(best.du,best.dv),wid:Math.min(best.du,best.dv),fill:px.length/best.A};
+}
+// Take a clump apart: repeatedly lay the best straight strip of one fry width over it. A good strip keeps half a
+// width of fry on either side of its middle line; it may pass over fries already found (they cross).
+function frySplit(px,w,h,W,L,label,shared,n){
+  const k=Math.min(1,14/W), Wk=W*k; let x0=1e9,y0=1e9,x1=0,y1=0;
+  for(const i of px){ const x=i%w,y=i/w|0; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  const cw=Math.ceil((x1-x0+1)*k)+4, ch=Math.ceil((y1-y0+1)*k)+4, cnt=new Float32Array(cw*ch), sum=new Float32Array(cw*ch);
+  for(const i of px){ const j=(((i/w|0)-y0)*k+2|0)*cw+((i%w-x0)*k+2|0); cnt[j]++; sum[j]+=L[i]; }
+  const m=new Uint8Array(cw*ch), lum=new Float32Array(cw*ch), need=0.4/(k*k); let mean=0,c=0;
+  for(let j=0;j<m.length;j++) if(cnt[j]>=need){ m[j]=1; lum[j]=sum[j]/cnt[j]; mean+=lum[j]; c++; }
+  // the dark line where two fries lie side by side counts as an edge
+  const ones=Float32Array.from(m), r=Math.max(2,Math.round(Wk*0.3)), ml=localMean(lum,cw,ch,r), mo=localMean(ones,cw,ch,r), d0=chamfer(m,cw,ch), m2=m.slice();
+  for(let j=0;j<m.length;j++) if(m[j]&&d0[j]>0.3*Wk&&lum[j]<ml[j]/mo[j]-3.5) m2[j]=0;
+  const D=chamfer(m2,cw,ch), sc=new Float32Array(cw*ch).fill(-4);
+  for(let j=0;j<m.length;j++) if(m[j]) sc[j]=m2[j]?1-1.2*Math.abs(D[j]-Wk/2)/(Wk/2):-0.6;
+  const strips=[], R=Math.hypot(cw,ch)/2, ox=cw/2, oy=ch/2;
+  while(strips.length<80){
+    let best={s:1.1*Wk};
+    for(let q=0;q<30;q++){ const t=q*Math.PI/30, cx=Math.cos(t), cy=Math.sin(t);
+      for(let v=-R;v<=R;v+=1){ let s=0, u0=0;
+        for(let u=-R;u<=R;u++){ const x=ox+u*cx-v*cy|0, y=oy+u*cy+v*cx|0; if(x<0||y<0||x>=cw||y>=ch){ s=0; continue; }
+          if(s<=0){ s=0; u0=u; } s+=sc[y*cw+x]; if(s>best.s) best={s,ax:ox+u0*cx-v*cy,ay:oy+u0*cy+v*cx,bx:ox+u*cx-v*cy,by:oy+u*cy+v*cx,t}; } } }
+    if(!best.ax&&best.ax!==0) break;
+    strips.push(best);
+    for(let j=0;j<sc.length;j++) if(m[j]&&frySeg(best,j%cw+0.5,(j/cw|0)+0.5)<0.55*Wk) sc[j]=-0.12;
+  }
+  if(!strips.length) strips.push({ax:0,ay:0,bx:cw,by:ch,t:0});
+  // a curved fry gives two strips end to end: join them again
+  const id=strips.map((_,i)=>i), len=s=>Math.hypot(s.ax-s.bx,s.ay-s.by);
+  for(let i=0;i<strips.length;i++) for(let j=0;j<i;j++){ const p=strips[i],q=strips[j]; let da=Math.abs(p.t-q.t); da=Math.min(da,Math.PI-da);
+    const e=Math.min(...[[p.ax,p.ay],[p.bx,p.by]].flatMap(A=>[[q.ax,q.ay],[q.bx,q.by]].map(B=>Math.hypot(A[0]-B[0],A[1]-B[1]))));
+    const far=Math.max(...[[p.ax,p.ay],[p.bx,p.by]].flatMap(A=>[[q.ax,q.ay],[q.bx,q.by]].map(B=>Math.hypot(A[0]-B[0],A[1]-B[1]))));
+    if(da<0.6&&e<0.8*Wk&&far>0.85*(len(p)+len(q))&&Math.min(len(p),len(q))<3*Wk) id[i]=id[j]; }
+  const ids=[...new Set(id)];
+  for(const i of px){ const x=(i%w-x0)*k+2, y=((i/w|0)-y0)*k+2; let b1=1e9,b2=1e9,g=0;
+    for(let s=0;s<strips.length;s++){ const v=frySeg(strips[s],x,y); if(v<b1){ if(id[s]!==g) b2=b1; b1=v; g=id[s]; } else if(v<b2&&id[s]!==g) b2=v; }
+    if(b1<0.9*Wk) label[i]=n+1+ids.indexOf(g);
+    if(b2<0.5*Wk) shared[i]=1; } // could belong to either fry: not used for the colour
+  return n+ids.length;
+}
+function frySeg(s,x,y){ const dx=s.bx-s.ax, dy=s.by-s.ay, t=Math.max(0,Math.min(1,((x-s.ax)*dx+(y-s.ay)*dy)/(dx*dx+dy*dy||1))); return Math.hypot(x-s.ax-t*dx,y-s.ay-t*dy); }
+// Distance of every pixel to the edge of its own fry.
+function fryInner(label,w,h){
+  const m=new Uint8Array(w*h);
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const i=y*w+x, l=label[i]; if(l&&label[i-1]===l&&label[i+1]===l&&label[i-w]===l&&label[i+w]===l) m[i]=1; }
+  return chamfer(m,w,h);
+}
+function fryColour(px,id,w,W,own,shared,L,a,b){
+  let sx=0,sy=0; for(const i of px){ sx+=i%w; sy+=i/w|0; } const n=px.length, cx=sx/n, cy=sy/n; let xx=0,yy=0,xy=0;
+  for(const i of px){ const x=i%w-cx,y=(i/w|0)-cy; xx+=x*x; yy+=y*y; xy+=x*y; }
+  const ang=0.5*Math.atan2(2*xy,xx-yy), c=Math.cos(ang), s=Math.sin(ang); let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+  for(const i of px){ const x=i%w-cx,y=(i/w|0)-cy,u=x*c+y*s,v=y*c-x*s; if(u<u0)u0=u; if(u>u1)u1=u; if(v<v0)v0=v; if(v>v1)v1=v; }
+  const edge=px.some(i=>{ const x=i%w; return x<3||x>w-4||i<3*w||i>=L.length-3*w; });
+  // not the outer rim (shadow, blur); without the doubtful pixels unless little else remains
+  let use=px.filter(i=>own[i]>0.16*W&&!shared[i]); if(use.length<0.25*n) use=px.filter(i=>own[i]>0.16*W); if(use.length<20) return null;
+  const mL0=fryMedian(use.map(i=>L[i])), mC=fryMedian(use.map(i=>b[i])); // drop glossy oil spots
+  use=use.filter(i=>!(L[i]>mL0+12&&b[i]<0.7*mC));
+  const med=q=>[L,a,b].map(ch=>fryMedian(q.map(i=>ch[i])));
+  const lab=med(use), score=fryScore(...lab);
+  // colour along the fry, in sections of a quarter width
+  const st=W/4, bins=Array.from({length:Math.max(1,Math.ceil((u1-u0)/st))},()=>[]);
+  for(const i of use) bins[Math.min(bins.length-1,((i%w-cx)*c+((i/w|0)-cy)*s-u0)/st|0)].push(i);
+  const prof=bins.map(q=>q.length<8?null:fryScore(...med(q)));
+  const known=prof.filter(v=>v!=null).sort((p,q)=>p-q), light=known[Math.floor(known.length*0.3)]??score, darkest=known[known.length-1]??score;
+  const dark=known.filter(v=>v>=light+1).length/Math.max(1,known.length);
+  let end=0, mixed=false;
+  const first=prof.findIndex(v=>v!=null), last=prof.length-1-[...prof].reverse().findIndex(v=>v!=null);
+  for(let i=first;i>=0&&i<=last;){ if(!(prof[i]>=light+1)){ i++; continue; } let j=i; while(j<=last&&(prof[j]==null||prof[j]>=light+1)) j++;
+    const run=(j-i)/4+(i===first||j>last?0.16:0); // in fry widths, about 1 cm; the skipped rim counts at an end
+    if(run>=0.45){ if((i===first||j>last)&&run<=1.6) end++; else mixed=true; }
+    i=j; }
+  return {id,x:cx,y:cy,ang,u0,u1,v0,v1,len:u1-u0,wid:n/(u1-u0||1),edge,L:lab[0],a:lab[1],b:lab[2],score,light,darkest,mixed:mixed&&dark<=0.5,ends:end,prof};
+}
+
+const runFry=(()=>{
+  const fns=[solve,localMean,chamfer,fryScore,fryLab,fryMedian,fryWhite,fryAnalyse,fryClean,fryComponents,fryRect,frySplit,frySeg,fryInner,fryColour];
+  const waiting=new Map(); let worker=null, seq=0;
+  const direct=m=>new Promise((res,rej)=>setTimeout(()=>{ try{ res(fryAnalyse(m.img,m.opt)); }catch(e){ rej(e); } },30));
+  try{
+    const code='"use strict";const FRY_PATH='+JSON.stringify(FRY_PATH)+',fryLin='+fryLin+';'+fns.map(f=>/^function/.test(f)?String(f):`const ${f.name}=${f};`).join("\n")+
+      ';onmessage=e=>{ const {id,img,opt}=e.data; try{ postMessage({id,out:fryAnalyse(img,opt)}); }catch(err){ postMessage({id,error:err.message}); } };';
+    worker=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
+    worker.onmessage=e=>{ const q=waiting.get(e.data.id); waiting.delete(e.data.id); if(!q) return; if(e.data.error) q.rej(new Error(e.data.error)); else q.res(e.data.out); };
+    worker.onerror=()=>{ worker=null; for(const q of waiting.values()) direct(q.m).then(q.res,q.rej); waiting.clear(); };
+  }catch(_){ worker=null; }
+  return m=>{ m.id=++seq; if(!worker) return direct(m); return new Promise((res,rej)=>{ waiting.set(m.id,{m,res,rej}); worker.postMessage(m); }); };
+})();
+
+/* ------------------------------ fries: classes and batch figures ------------------------------ */
+// USDA/Munsell classes and the fry index of the Flemish variety trials: class 000 counts 0 ... class 4 counts 6.
+const FRY_CLASSES=["000","00","0","1","2","3","4"];
+const FRY_RATING=[[2.5,"uitstekend"],[3,"goed"],[3.5,"gemiddeld"],[4,"matig"],[99,"slecht"]];
+const FRY_TOO_DARK=5; // class 3 and darker
+const fry={img:null,res:null,off:new Set(),white:null,picking:false,job:0,list:[]};
+const labCss=(L,a,b)=>`lab(${L.toFixed(1)}% ${a.toFixed(1)} ${b.toFixed(1)})`;
+const fryClassCss=k=>labCss(...FRY_PATH[k]);
+const fryCorr=()=>+$("fryCorr").value/10;
+function fryClassOf(f){ // a fry with a clearly darker part goes one class above its lighter part
+  const c=fryCorr(), k=v=>Math.max(0,Math.min(6,Math.round(v+c)));
+  return f.mixed?Math.max(k(f.score),Math.min(6,k(f.light)+1)):k(f.score);
+}
+function fryBatch(){ // every fry with its class, light to dark, plus the figures of the batch
+  const all=fry.res.fries.map(f=>({...f,cls:fryClassOf(f),off:fry.off.has(f.id)}));
+  all.sort((p,q)=>p.cls-q.cls||p.score-q.score);
+  const on=all.filter(f=>!f.off), n=on.length; on.forEach((f,i)=>f.rank=i+1);
+  const mean=g=>on.reduce((s,f)=>s+g(f),0)/n, cnt=FRY_CLASSES.map((_,k)=>on.filter(f=>f.cls===k).length);
+  const index=mean(f=>f.cls), m=mean(f=>f.score), sd=Math.sqrt(on.reduce((s,f)=>s+(f.score-m)**2,0)/Math.max(1,n-1));
+  return {all,on,n,cnt,index,sd,rating:(FRY_RATING.find(r=>index<=r[0])||["","–"])[1],lab:[mean(f=>f.L),mean(f=>f.a),mean(f=>f.b)],
+    dark:on.filter(f=>f.cls>=FRY_TOO_DARK).length, ends:on.filter(f=>f.ends).length, mixed:on.filter(f=>f.mixed).length, inner:mean(f=>f.darkest-f.light)};
+}
+
+/* ------------------------------ fries: photo and analysis ------------------------------ */
+async function fryLoad(e){
+  const f=e.target.files[0]; if(!f) return;
+  e.target.value=""; // the same photo can be chosen again
+  fryClear(); const job=fry.job;
+  try{
+    const bmp=await loadImage(f); if(job!==fry.job) return;
+    const s=Math.min(1,1400/Math.max(bmp.width,bmp.height)), c=document.createElement("canvas"); c.width=Math.round(bmp.width*s); c.height=Math.round(bmp.height*s);
+    const x=c.getContext("2d",{willReadFrequently:true}); x.imageSmoothingQuality="high"; x.drawImage(bmp,0,0,c.width,c.height);
+    fry.img=x.getImageData(0,0,c.width,c.height);
+  }catch(err){ if(job===fry.job) $("fryMsg").textContent="Deze foto kan niet worden geopend."; console.error(err); return; }
+  fryRun();
+}
+function fryClear(){ fry.job++; fry.img=fry.res=fry.white=null; fry.off.clear(); fryPick(false); $("fryBusy").classList.remove("on"); $("fryOut").hidden=true; $("fryMsg").innerHTML=""; }
+async function fryRun(){
+  const job=++fry.job; $("fryBusy").classList.add("on");
+  try{
+    const res=await runFry({img:{w:fry.img.width,h:fry.img.height,data:fry.img.data},opt:{white:fry.white,cut:+$("fryCut").value}});
+    if(job!==fry.job) return;
+    fry.res=res; fry.off.clear(); $("fryOut").hidden=false; fryRender();
+  }catch(e){ if(job===fry.job) $("fryMsg").textContent="De analyse is mislukt: "+e.message; console.error(e); }
+  finally{ if(job===fry.job) $("fryBusy").classList.remove("on"); }
+}
+function fryPick(on){ fry.picking=on; $("fryWhite").textContent=on?"Tik op een wit stuk papier in de foto…":"Wit aanwijzen"; }
+
+/* ------------------------------ fries: drawing ------------------------------ */
+function fryRender(){
+  const r=fry.res, B=fryBatch(); fry.list=B.all;
+  const w=[];
+  if(!r.white.ok) w.push("Geen witte ondergrond gevonden, dus de kleuren zijn niet gecorrigeerd voor het licht. Leg de frieten op wit papier, of gebruik ‘Wit aanwijzen’.");
+  if(r.white.clip>0.3) w.push("De foto is overbelicht: het papier is helemaal wit weggeslagen, waardoor de frieten te licht lijken. Maak hem iets donkerder opnieuw.");
+  if(r.white.ok&&r.white.bright<0.2) w.push("De foto is donker. Meer licht geeft een betrouwbaardere kleur.");
+  if(!r.fries.length) w.push("Geen frieten gevonden. Leg ze los van elkaar op wit papier en fotografeer recht van boven.");
+  else if(B.n<20) w.push(`Er tellen ${B.n} frieten mee. De officiële bakproef gebruikt er 20.`);
+  $("fryMsg").innerHTML=w.map(x=>"⚠️ "+x).join("<br>");
+  $("fryWhiteAuto").hidden=!fry.white;
+  fryDrawPhoto();
+  const has=B.n>0; $("fryPhotoSum").innerHTML=has?`<b>${B.n} frieten</b>, frietindex <b>${fmt(B.index,2)}</b> (${B.rating})`:"";
+  $("frySorted").hidden=!has; $("frySortedEmpty").hidden=has;
+  if(has) fryDrawSorted(B);
+}
+function fryDrawPhoto(){
+  const r=fry.res, cv=$("fryCanvas"), x=cv.getContext("2d"), w=r.w, h=r.h; cv.width=w; cv.height=h;
+  const im=new ImageData(new Uint8ClampedArray(r.image),w,h), d=im.data, lb=r.label, by=new Map(fry.list.map(f=>[f.id,f])), t=Math.max(1,Math.round(w/700));
+  // outline between a fry and anything else
+  const rgb=new Map(fry.list.map(f=>[f.id,f.off?[130,130,130]:[20,90,200]]));
+  for(let j=t;j<h-t;j++) for(let i=t;i<w-t;i++){ const p=j*w+i, l=lb[p]; if(!l||!rgb.has(l)) continue;
+    if(lb[p-t]!==l||lb[p+t]!==l||lb[p-t*w]!==l||lb[p+t*w]!==l){ const c=rgb.get(l); d[p*4]=c[0]; d[p*4+1]=c[1]; d[p*4+2]=c[2]; } }
+  x.putImageData(im,0,0);
+  const fs=Math.round(Math.max(w/48,Math.min(w/30,r.W*0.7))); x.font=`700 ${fs}px system-ui`; x.textAlign="center"; x.textBaseline="middle";
+  for(const f of by.values()){ const s=f.off?"×":FRY_CLASSES[f.cls], bw=x.measureText(s).width+fs*0.5;
+    x.fillStyle="rgba(255,255,255,.88)"; x.fillRect(f.x-bw/2,f.y-fs*0.62,bw,fs*1.24); x.fillStyle=f.off?"#777":"#1c1c1c"; x.fillText(s,f.x,f.y+fs*0.05); }
+}
+// One fry cut out of the corrected photo and turned upright. k = output pixels per photo pixel.
+function fryCut(f,k){
+  const r=fry.res, W=Math.max(2,Math.ceil((f.v1-f.v0+2)*k)), H=Math.max(2,Math.ceil((f.u1-f.u0+2)*k)), cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const im=new ImageData(W,H), c=Math.cos(f.ang), s=Math.sin(f.ang);
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const u=f.u0-1+(j+0.5)/k, v=f.v1+1-(i+0.5)/k, x=Math.round(f.x+u*c-v*s), y=Math.round(f.y+u*s+v*c);
+    if(x<0||y<0||x>=r.w||y>=r.h) continue; const p=y*r.w+x; if(r.label[p]!==f.id) continue;
+    const o=(j*W+i)*4; im.data[o]=r.image[p*4]; im.data[o+1]=r.image[p*4+1]; im.data[o+2]=r.image[p*4+2]; im.data[o+3]=255; }
+  cv.getContext("2d").putImageData(im,0,0); return cv;
+}
+function fryDrawSorted(B){
+  const range=B.on.map(f=>f.cls), lo=FRY_CLASSES[range[0]], hi=FRY_CLASSES[range[range.length-1]], top=B.cnt.indexOf(Math.max(...B.cnt));
+  $("frySum").innerHTML=`${lo===hi?`Alle frieten vallen in klasse <b>${lo}</b>`:`De partij loopt van klasse <b>${lo}</b> tot <b>${hi}</b>, de meeste frieten zijn klasse <b>${FRY_CLASSES[top]}</b>`}. `+
+    `De kleur is ${B.sd<0.5?"gelijkmatig":B.sd<1?"redelijk gelijkmatig":"wisselend"} (spreiding ${fmt(B.sd,1)} klasse).`;
+  $("fryKpis").innerHTML=[
+    [fmt(B.index,2),`frietindex: ${B.rating}`],
+    [fmt(B.n),"frieten beoordeeld"],
+    [fmt(B.dark/B.n*100)+"%",`te donker, klasse 3 of 4 (${B.dark})`],
+    [fmt(B.ends),"met een bruine punt"],
+    [fmt(B.inner,1),"klassen verschil binnen één friet, gemiddeld"],
+    [B.lab.map(v=>fmt(v)).join(" / "),"gemiddelde kleur L* / a* / b*"],
+  ].map(([v,l])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("fryStrip").innerHTML=B.on.map(f=>`<i style="background:${labCss(f.L,f.a,f.b)}"></i>`).join("");
+  $("fryStripLab").innerHTML=B.cnt.map((n,k)=>n?`<span style="flex:${n}">${FRY_CLASSES[k]}</span>`:"").join("");
+  const longest=Math.max(...B.all.map(f=>f.u1-f.u0)), css=120/longest, k=css*2, box=$("fryBoard"); box.innerHTML="";
+  for(const f of [...B.on,...B.all.filter(f=>f.off)]){
+    const b=document.createElement("button"), c=fryCut(f,k); b.className="fryItem"+(f.off?" off":""); c.style.width=c.width/2+"px"; c.style.height=c.height/2+"px";
+    const s=document.createElement("span"); s.textContent=f.off?"×":FRY_CLASSES[f.cls]; b.append(c,s);
+    b.setAttribute("aria-label",f.off?"Friet telt niet mee":`Friet ${f.rank}, klasse ${FRY_CLASSES[f.cls]}`); b.onclick=()=>fryShow(f.id); box.append(b); }
+  const mx=Math.max(...B.cnt);
+  $("fryTable").innerHTML=`<tr><th>Klasse</th><th>Aantal</th><th>Aandeel</th><th style="width:45%"></th></tr>`+B.cnt.map((n,k)=>
+    `<tr><td><span class="sw frySw" style="background:${fryClassCss(k)}"></span>${FRY_CLASSES[k]}</td><td>${n}</td><td>${fmt(n/B.n*100)}%</td><td><div class="bar frySw" style="width:${n/mx*100}%;${n?"":"border:0;"}background:${fryClassCss(k)}"></div></td></tr>`).join("");
+}
+function fryShow(id){
+  const f=fry.list.find(q=>q.id===id); if(!f) return;
+  const c=fryCut(f,Math.min(4,220/(f.u1-f.u0))*2); c.style.cssText=`width:${c.width/2}px;height:${c.height/2}px;background:none`; $("fryDlgPic").replaceChildren(c);
+  const notes=[]; if(f.mixed) notes.push("Een deel is duidelijk donkerder, daarom één klasse hoger dan het lichte deel."); if(f.ends) notes.push("Bruine punt: telt niet mee in de klasse."); if(f.edge) notes.push("Ligt tegen de rand van de foto.");
+  $("fryDlgTxt").innerHTML=`<h3 style="margin:0 0 6px">Klasse ${FRY_CLASSES[f.cls]}</h3><p style="margin:0 0 6px"><span class="sw frySw" style="background:${labCss(f.L,f.a,f.b)};width:26px;height:26px"></span></p>L* ${fmt(f.L)}, a* ${fmt(f.a)}, b* ${fmt(f.b)}<br>Verschil binnen de friet: ${fmt(f.darkest-f.light,1)} klasse<br>${f.off?"":`Plaats ${f.rank} van licht naar donker`}<p class="hint">${notes.join(" ")}</p>`;
+  $("fryDlgOff").textContent=f.off?"Weer meetellen":"Niet meetellen"; $("fryDlgOff").onclick=()=>{ if(fry.off.has(id)) fry.off.delete(id); else fry.off.add(id); $("fryDlg").close(); fryRender(); };
+  $("fryDlg").showModal();
+}
+
+/* ------------------------------ fries: controls ------------------------------ */
+$("fryCam").addEventListener("change",fryLoad); $("fryFile").addEventListener("change",fryLoad);
+$("fryCanvas").addEventListener("click",e=>{
+  const r=fry.res; if(!r) return; const q=$("fryCanvas").getBoundingClientRect(), x=Math.floor((e.clientX-q.left)/q.width*r.w), y=Math.floor((e.clientY-q.top)/q.height*r.h);
+  if(fry.picking){ // mean colour of a small patch in the original photo
+    const R=Math.max(4,Math.round(r.w/120)), s=[0,0,0]; let n=0;
+    for(let j=Math.max(0,y-R);j<=Math.min(r.h-1,y+R);j++) for(let i=Math.max(0,x-R);i<=Math.min(r.w-1,x+R);i++){ for(let m=0;m<3;m++) s[m]+=fryLin(fry.img.data[(j*r.w+i)*4+m]); n++; }
+    fryPick(false);
+    if(!n||Math.min(...s)/n<0.02){ $("fryMsg").textContent="⚠️ Dat punt is te donker om als wit te gebruiken."; return; }
+    fry.white=s.map(v=>v/n); fryRun(); return;
+  }
+  const near=8; let id=0; for(let d=0;d<=near&&!id;d+=2) for(const [dx,dy] of [[0,0],[d,0],[-d,0],[0,d],[0,-d]]){ const v=r.label[(y+dy)*r.w+x+dx]; if(v){ id=v; break; } }
+  if(id) fryShow(id);
+});
+$("fryWhite").addEventListener("click",()=>fryPick(!fry.picking));
+$("fryWhiteAuto").addEventListener("click",()=>{ fry.white=null; fryRun(); });
+$("fryDlgClose").addEventListener("click",()=>$("fryDlg").close());
+$("fryDlg").addEventListener("click",e=>{ if(e.target===$("fryDlg")) $("fryDlg").close(); });
+const fryCorrLabel=()=>{ const v=fryCorr(); $("fryCorrO").textContent=(v>0?"+":"")+fmt(v,1)+" klasse"; $("fryCutO").textContent=$("fryCut").value; };
+$("fryCorr").addEventListener("input",()=>{ fryCorrLabel(); localStorage.setItem("apt_fryCorr",$("fryCorr").value); if(fry.res) fryRender(); });
+$("fryCut").addEventListener("input",()=>{ fryCorrLabel(); clearTimeout(fry.t); fry.t=setTimeout(()=>{ if(fry.img) fryRun(); },150); });
+$("fryCsv").addEventListener("click",()=>{
+  if(!fry.res) return; const B=fryBatch(), n=(v,d)=>v.toFixed(d).replace(".",",");
+  const rows=[["plaats","klasse","L","a","b","score_0_tot_6","verschil_binnen_friet","bruine_punt","gemengd"],...B.on.map(f=>[f.rank,`="${FRY_CLASSES[f.cls]}"`,n(f.L,1),n(f.a,1),n(f.b,1),n(Math.max(0,Math.min(6,f.score+fryCorr())),2),n(f.darkest-f.light,2),f.ends?1:0,f.mixed?1:0]),[],["frietindex",n(B.index,2)]];
+  download("frietkleur.csv",new Blob(["\ufeff"+rows.map(r=>r.join(";")).join("\n")],{type:"text/csv"}));
+});
+$("fryPng").addEventListener("click",()=>{
+  if(!fry.res) return; const B=fryBatch(); if(!B.n) return;
+  const k=240/Math.max(...B.on.map(f=>f.u1-f.u0)), cuts=B.on.map(f=>fryCut(f,k)), cell=Math.max(...cuts.map(c=>c.width),44)+12, cols=Math.min(20,B.n), rows=Math.ceil(B.n/cols), W=Math.max(700,cols*cell+40);
+  const c=document.createElement("canvas"); c.width=W; c.height=150+rows*300; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,W,c.height); x.fillStyle="#2a2418";
+  x.font="700 28px system-ui"; x.fillText(`Frietindex ${fmt(B.index,2)} (${B.rating}), ${B.n} frieten`,20,42);
+  B.on.forEach((f,i)=>{ x.fillStyle=labCss(f.L,f.a,f.b); x.fillRect(20+i*(W-40)/B.n,64,(W-40)/B.n+1,44); });
+  x.textAlign="center"; x.font="600 20px system-ui"; x.fillStyle="#2a2418";
+  cuts.forEach((q,i)=>{ const cx=20+(i%cols+0.5)*cell, y=130+Math.floor(i/cols)*300; x.drawImage(q,cx-q.width/2,y+245-q.height); x.fillText(FRY_CLASSES[B.on[i].cls],cx,y+272); });
+  c.toBlob(b=>download("frietkleur.png",b),"image/png");
+});
+
+/* ------------------------------ tabs ------------------------------ */
+function tabGroup(ids,shown){ // ids: [button, panel] pairs
+  const show=i=>{ ids.forEach(([b,p],j)=>{ $(b).setAttribute("aria-selected",i===j); $(b).tabIndex=i===j?0:-1; $(p).hidden=i!==j; }); shown?.(i); };
+  ids.forEach(([b],i)=>{ $(b).addEventListener("click",()=>show(i)); $(b).addEventListener("keydown",e=>{ const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0; if(d){ const j=(i+d+ids.length)%ids.length; show(j); $(ids[j][0]).focus(); } }); });
+  return show;
+}
+const showMain=tabGroup([["tabBtnTrailer","tabTrailer"],["tabBtnFry","tabFry"]],i=>{
+  $("helpTrailer").hidden=i!==0; $("helpFry").hidden=i!==1;
+  $("title").textContent=i?"Frietkleur scanner":"Aardappeltrailer scanner";
+  $("subtitle").textContent=i?"Foto van een bakproef → kleurklasse per friet en frietindex (schatting)":"Foto van een open kipper → aantal knollen, maatverdeling en gewicht (schatting)";
+  if(i===0){ drawCorners(); if(state.result) drawResult(); } // these need the visible width
+  localStorage.setItem("apt_tab",i);
+});
+const showFry=tabGroup([["fryBtnPhoto","fryPhoto"],["fryBtnSorted","fryByColour"]]);
+
 setupAI(); initPresets(); updateSliderLabels(); updateDerived();
+$("fryCorr").value=localStorage.getItem("apt_fryCorr")||0; fryCorrLabel(); showFry(0); showMain(localStorage.getItem("apt_tab")==="1"?1:0);
 </script>
 </body>
 </html>
